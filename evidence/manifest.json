@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-08-02T18:07:15.056Z",
-  "totalFiles": 104,
+  "generatedAt": "2026-08-02T18:19:37.819Z",
+  "totalFiles": 118,
   "files": [
     {
       "file": "evidence/runs/acceptance/nt-1/2026-08-02T15-25-02-249Z-multi-negative-test.json",
@@ -1041,6 +1041,146 @@
       "run_type": "negative-test",
       "partition": "acceptance",
       "run_id": "negative-test-2026-08-02T18-07-15-053Z-dbb31ba0"
+    },
+    {
+      "file": "evidence/runs/dev/2026-08-02T18-08-38-665Z-azure-deployment.json",
+      "sha256": "bbccf8a77792f2249289f51bfe7d201e6b34bf2e0a417262381566bf8371003d",
+      "generated_by": "server/services/deploymentService.js",
+      "generated_at": "2026-08-02T18:08:38.668Z",
+      "provider": "azure",
+      "run_type": "deployment",
+      "partition": "dev",
+      "run_id": "deployment-2026-08-02T18-08-38-665Z-20c8eb07"
+    },
+    {
+      "file": "evidence/runs/dev/2026-08-02T18-13-36-582Z-azure-deployment.json",
+      "sha256": "78c1051274bcce60c3b90d4283e4c9e1468ef03b81f6f9963608de0db42b432f",
+      "generated_by": "server/services/deploymentService.js",
+      "generated_at": "2026-08-02T18:13:36.584Z",
+      "provider": "azure",
+      "run_type": "deployment",
+      "partition": "dev",
+      "run_id": "deployment-2026-08-02T18-13-36-582Z-5abe20c5"
+    },
+    {
+      "file": "evidence/runs/dev/2026-08-02T18-17-36-863Z-aws-deployment.json",
+      "sha256": "fb1b36b289d3bb2fd779bb79248a77ca43bbb27ba7c66c3cb57c7c2d915d9dcf",
+      "generated_by": "server/services/deploymentService.js",
+      "generated_at": "2026-08-02T18:17:36.864Z",
+      "provider": "aws",
+      "run_type": "deployment",
+      "partition": "dev",
+      "run_id": "deployment-2026-08-02T18-17-36-863Z-f42e63b6"
+    },
+    {
+      "file": "evidence/runs/acceptance/nt-1/2026-08-02T18-19-37-236Z-multi-negative-test.json",
+      "sha256": "c0c6ae1b1e4a31228cb9e9af778d69118ecc6bd926ec379944403c07d5dce48d",
+      "generated_by": "test-suite/negative-tests/NT-1-storage-network-leak.cjs",
+      "generated_at": "2026-08-02T18:19:37.238Z",
+      "provider": null,
+      "run_type": "negative-test",
+      "partition": "acceptance",
+      "run_id": "negative-test-2026-08-02T18-19-37-236Z-c631469a"
+    },
+    {
+      "file": "evidence/runs/acceptance/2026-08-02T18-19-37-241Z-multi-ablation.json",
+      "sha256": "916de6ca1493c86f117ce0c8dd74c22ba5436d557f33ce84835767bddcecf771",
+      "generated_by": "server/services/infraDiffEngine.js",
+      "generated_at": "2026-08-02T18:19:37.242Z",
+      "provider": null,
+      "run_type": "ablation",
+      "partition": "acceptance",
+      "run_id": "ablation-2026-08-02T18-19-37-241Z-d4f6bc3f"
+    },
+    {
+      "file": "evidence/runs/acceptance/2026-08-02T18-19-37-244Z-multi-sensitivity.json",
+      "sha256": "9cd1b81ee607ddd144ee4bb49eb81e6a0d0c688233432c3808c5fcaf1a04a2dd",
+      "generated_by": "server/services/infraDiffEngine.js",
+      "generated_at": "2026-08-02T18:19:37.245Z",
+      "provider": null,
+      "run_type": "sensitivity",
+      "partition": "acceptance",
+      "run_id": "sensitivity-2026-08-02T18-19-37-244Z-3a7c7486"
+    },
+    {
+      "file": "evidence/runs/acceptance/nt-2/2026-08-02T18-19-37-246Z-multi-negative-test.json",
+      "sha256": "350f031252a00377c2110d09b173ef97bc58468e87d51684bd3b3e975f3f6982",
+      "generated_by": "test-suite/negative-tests/NT-2-behaviour-underneath.cjs",
+      "generated_at": "2026-08-02T18:19:37.247Z",
+      "provider": null,
+      "run_type": "negative-test",
+      "partition": "acceptance",
+      "run_id": "negative-test-2026-08-02T18-19-37-246Z-0a176386"
+    },
+    {
+      "file": "evidence/runs/acceptance/nt-3/2026-08-02T18-19-37-249Z-multi-negative-test.json",
+      "sha256": "a9717af21ecf2eaa09ad1ff336b70b1d199f5052c046f888bc21d3213675d438",
+      "generated_by": "test-suite/negative-tests/NT-3-false-success.cjs",
+      "generated_at": "2026-08-02T18:19:37.250Z",
+      "provider": null,
+      "run_type": "negative-test",
+      "partition": "acceptance",
+      "run_id": "negative-test-2026-08-02T18-19-37-249Z-2b8f74da"
+    },
+    {
+      "file": "evidence/runs/acceptance/nt-chaos/2026-08-02T18-19-37-301Z-multi-chaos.json",
+      "sha256": "fbe3bb982011be1c9ec1b0cb40b2d92f2a78dff3e3595566e79c70b5d4180a29",
+      "generated_by": "server/services/chaosEngine.js",
+      "generated_at": "2026-08-02T18:19:37.302Z",
+      "provider": null,
+      "run_type": "chaos",
+      "partition": "acceptance",
+      "run_id": "chaos-2026-08-02T18-19-37-301Z-cf175266"
+    },
+    {
+      "file": "evidence/runs/acceptance/nt-4/2026-08-02T18-19-37-305Z-multi-negative-test.json",
+      "sha256": "b3575fdf3b1711cac02015655399456811f83438467116113a58547c91873618",
+      "generated_by": "test-suite/negative-tests/NT-4-partial-failure-inconsistent-state.cjs",
+      "generated_at": "2026-08-02T18:19:37.306Z",
+      "provider": null,
+      "run_type": "negative-test",
+      "partition": "acceptance",
+      "run_id": "negative-test-2026-08-02T18-19-37-305Z-2151db33"
+    },
+    {
+      "file": "evidence/runs/acceptance/nt-chaos/2026-08-02T18-19-37-573Z-multi-chaos.json",
+      "sha256": "90edae8a96a0b0e21aee3339ab96f0e6b8ea1ff6b4ae183e17103f1903b42405",
+      "generated_by": "server/services/chaosEngine.js",
+      "generated_at": "2026-08-02T18:19:37.575Z",
+      "provider": null,
+      "run_type": "chaos",
+      "partition": "acceptance",
+      "run_id": "chaos-2026-08-02T18-19-37-573Z-2524057f"
+    },
+    {
+      "file": "evidence/runs/acceptance/nt-chaos/2026-08-02T18-19-37-574Z-multi-chaos.json",
+      "sha256": "cf90e7fd4e0246863d40e948f98dc9c44de1d35148c4f3d1e5f9e1907655cb74",
+      "generated_by": "server/services/chaosEngine.js",
+      "generated_at": "2026-08-02T18:19:37.575Z",
+      "provider": null,
+      "run_type": "chaos",
+      "partition": "acceptance",
+      "run_id": "chaos-2026-08-02T18-19-37-574Z-67270413"
+    },
+    {
+      "file": "evidence/runs/acceptance/nt-chaos/2026-08-02T18-19-37-811Z-multi-chaos.json",
+      "sha256": "e72682b375bc9170be11c41e4c6a8d58607cb5d43527bf2ba8a0af19e45c94d2",
+      "generated_by": "server/services/chaosEngine.js",
+      "generated_at": "2026-08-02T18:19:37.813Z",
+      "provider": null,
+      "run_type": "chaos",
+      "partition": "acceptance",
+      "run_id": "chaos-2026-08-02T18-19-37-811Z-cc95152e"
+    },
+    {
+      "file": "evidence/runs/acceptance/nt-5/2026-08-02T18-19-37-815Z-multi-negative-test.json",
+      "sha256": "349a4d0301bcb4f47a5944a93fe0e019e67bf57af743458021679f5aacc657cf",
+      "generated_by": "test-suite/negative-tests/NT-5-retry-concurrency-corruption.cjs",
+      "generated_at": "2026-08-02T18:19:37.816Z",
+      "provider": null,
+      "run_type": "negative-test",
+      "partition": "acceptance",
+      "run_id": "negative-test-2026-08-02T18-19-37-815Z-b239f3b8"
     }
   ]
 }

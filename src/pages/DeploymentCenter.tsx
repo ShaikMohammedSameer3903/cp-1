@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { GitBranch, Play, RefreshCw, RotateCcw, AlertTriangle, CheckCircle2, Clock, Activity, Terminal, Shield, Cpu, Cloud, Database, XCircle, Rocket, ChevronRight, Gauge, Zap, Timer, MemoryStick, ExternalLink } from 'lucide-react';
+import { GitBranch, Play, RefreshCw, RotateCcw, AlertTriangle, CheckCircle2, Clock, Activity, Terminal, Shield, Cpu, Cloud, Database, XCircle, Rocket, ChevronRight, Gauge, Zap, Timer, MemoryStick, ExternalLink, Sparkles } from 'lucide-react';
 import AnimatedPage from '../components/layout/AnimatedPage';
 
 interface Application {
@@ -106,11 +106,26 @@ export default function DeploymentCenter() {
   }, []);
 
   const [deployError, setDeployError] = useState<string | null>(null);
+  const [cleanupPrompt, setCleanupPrompt] = useState<{
+    newId: string;
+    oldId: string;
+    appName: string;
+    oldCloud: string;
+  } | null>(null);
 
   const handleDeploy = async () => {
     if (!selectedAppId || !selectedCloud) return;
+    
+    // Find prior active/completed deployment for this app
+    const priorDeployment = deployments.find(d => 
+      (d.application_id === selectedAppId || d.application_name === selectedAppId) && 
+      (d.status === 'Completed' || d.status === 'Running')
+    );
+
     setDeploying(true);
     setDeployError(null);
+    setCleanupPrompt(null);
+
     try {
       const res = await fetch('/api/deployments', {
         method: 'POST',
@@ -124,6 +139,17 @@ export default function DeploymentCenter() {
       if (data.success) {
         setActiveDeployment(data.data);
         fetchData();
+
+        // If there was a prior deployment, prompt the user to delete or keep it
+        if (priorDeployment && priorDeployment.id !== data.data.id) {
+          const appObj = apps.find(a => a.id === selectedAppId);
+          setCleanupPrompt({
+            newId: data.data.id,
+            oldId: priorDeployment.id,
+            appName: appObj ? appObj.name : selectedAppId,
+            oldCloud: priorDeployment.target_cloud || 'cloud'
+          });
+        }
       } else {
         setDeployError(data.error || 'Deployment failed.');
       }
@@ -221,6 +247,86 @@ export default function DeploymentCenter() {
           <div style={{ marginBottom: 20, padding: '14px 18px', borderRadius: 12, background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span>🛑 Deployment Failed: {deployError}</span>
             <button onClick={() => setDeployError(null)} style={{ background: 'none', border: 'none', color: '#991b1b', cursor: 'pointer', fontWeight: 700 }}>✕</button>
+          </div>
+        )}
+
+        {cleanupPrompt && (
+          <div style={{
+            marginBottom: 20,
+            padding: '16px 20px',
+            borderRadius: 14,
+            background: 'linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%)',
+            border: '1px solid #bfdbfe',
+            boxShadow: '0 4px 16px rgba(37, 99, 235, 0.1)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 16
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+              <div style={{
+                width: 40,
+                height: 40,
+                borderRadius: 10,
+                background: '#2563eb',
+                color: '#ffffff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                boxShadow: '0 2px 8px rgba(37, 99, 235, 0.3)'
+              }}>
+                <Sparkles size={20} />
+              </div>
+              <div>
+                <h4 style={{ fontSize: 14, fontWeight: 700, color: '#0f172a', margin: 0 }}>
+                  New Deployment is Live & Running! 🚀
+                </h4>
+                <p style={{ fontSize: 13, color: '#475569', margin: '3px 0 0' }}>
+                  A previous active deployment exists for <strong>{cleanupPrompt.appName}</strong> on {cleanupPrompt.oldCloud.toUpperCase()}. Would you like to terminate/delete the previous instance or keep both?
+                </p>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <button
+                onClick={async () => {
+                  await handleAction('terminate', cleanupPrompt.oldId);
+                  setCleanupPrompt(null);
+                  fetchData();
+                }}
+                style={{
+                  padding: '9px 16px',
+                  borderRadius: 10,
+                  background: '#dc2626',
+                  color: '#ffffff',
+                  fontWeight: 700,
+                  fontSize: 12,
+                  border: 'none',
+                  cursor: 'pointer',
+                  boxShadow: '0 2px 6px rgba(220, 38, 38, 0.3)',
+                  transition: 'all 0.2s'
+                }}
+              >
+                Delete Previous Deployment
+              </button>
+              <button
+                onClick={() => setCleanupPrompt(null)}
+                style={{
+                  padding: '9px 16px',
+                  borderRadius: 10,
+                  background: '#ffffff',
+                  color: '#334155',
+                  fontWeight: 700,
+                  fontSize: 12,
+                  border: '1px solid #cbd5e1',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s'
+                }}
+              >
+                Keep Both
+              </button>
+            </div>
           </div>
         )}
 

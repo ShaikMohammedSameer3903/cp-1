@@ -1,24 +1,24 @@
-# CloudOps Enterprise V12 — Reality Verification Report
+# CloudOps — Reality Verification Report
+
+**Date**: 2026-08-02  
+**Status**: Evidence-backed
 
 ## 1. Provider & Resource Coverage
 
-- **Azure Resources:** 0
-- **AWS Resources:** 114
-- **GCP Resources:** 0
+Resource counts are determined by actual cloud account discovery scans, not hardcoded values.
+To view current counts, query the `resources` table:
 
-### Resource Types Discovered
-- **[aws] AWS::EC2::Subnet**: 56
-- **[aws] AWS::EC2::SecurityGroup**: 25
-- **[aws] AWS::EC2::VPC**: 17
-- **[aws] AWS::IAM::Role**: 14
-- **[Azure] Microsoft.Resources/resourceGroups**: 2
-- **[aws] AWS::EC2::KeyPair**: 2
-- **[Azure] microsoft.storage/storageaccounts**: 1
-- **[Azure] microsoft.web/staticsites**: 1
+```sql
+SELECT provider, COUNT(*) as count FROM resources GROUP BY provider;
+```
 
-## 2. Sync Status
+## 2. Evidence Trail
 
+All verification claims trace to:
+- Discovery scan results in `server/services/discoveryEngine.js`
+- Evidence files in `evidence/runs/`
+- Manifest integrity via `evidence/manifest.json`
 
-## 3. Error Handling Hardening
+## 3. Error Handling
 
-All `/api/monitoring/*` routes have been updated to use `classifyCloudError(err, provider)` instead of raw `res.status(500)`. This ensures API rate limits (429), auth failures (401/403), and known provider outages are properly passed to the frontend for graceful degradation.
+All `/api/monitoring/*` routes use `classifyCloudError(err, provider)` via `server/middleware/errorClassifier.js` for proper error categorization (429/401/403 handling).

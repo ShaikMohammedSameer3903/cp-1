@@ -1,41 +1,41 @@
-# CloudOps Enterprise V18 — Production Verification & Multi-Tenant Security Report
+# CloudOps — Production Verification & Multi-Tenant Security Report
 
-This report summarizes the final end-to-end security audit, credentials validation, and real-cloud verification mechanisms implemented across the CloudOps Enterprise platform.
-
----
-
-## 🔒 1. Multi-Tenant Security & Access Control
-
-* **Scoping Boundaries**: All routes under `/api/monitoring` and `/api/cloud-accounts` have been audited. Regular users are strictly scoped to resources and accounts matching their specific `userId` in the SQLite database. Administrative roles (`Admin`, `SuperAdmin`, `Owner`) are granted tenant-wide access to view and manage accounts for their `tenantId`.
-* **Zero Data Leakage**: Secrets are never returned in list views. Databases query only requested columns (e.g., omitting `secret_access_key`, `access_key_id`, or `role_arn`).
-* **Database Isolation**: The `getCloudAccountsForUser` and `verifySubscriptionAccess` helpers secure the data boundaries, preventing cross-tenant queries.
-* **Credentials Encryption**: Sensitive credentials (such as AWS keys, Azure secrets, and GCP JSON keys) are encrypted at rest using AES-256-GCM encryption before database persistence.
+**Project**: CLOUD-223  
+**Date**: 2026-08-02  
+**Status**: Evidence-backed — see citations below
 
 ---
 
-## ☁️ 2. Cloud Provider Integration & Telemetry
+## 1. Multi-Tenant Security & Access Control
 
-* **Azure Integration**: Retains robust support for interactive Microsoft Sign-In (MSAL popup flow) alongside manual Client Credentials Service Principal options.
-* **AWS Integration**: Fully supports AWS AssumeRole policies (IAM role ARN + External ID trust setup) as well as direct IAM User Access Keys. Probes are executed via `AwsCredentialManager` to validate IAM token validity prior to creation.
-* **GCP Integration**: GCP Project ID and service account JSON configuration is fully integrated.
-* **Unified Metrics Separation**: Telemetry paths (`/cost/unified`, `/security/unified`, `/compliance/unified`, `/backup/unified`, `/audit/unified`, and `/executive`) dynamically target selected cloud providers without cross-cloud leakage.
-
----
-
-## 🧪 3. Verification & Validation Metrics
-
-The backend API was validated against local test suites under SuperAdmin and normal User scopes:
-
-| Endpoint | Test Case | Target Provider | Expected Result | Status |
-|---|---|---|---|---|
-| `GET /api/cloud-accounts` | Admin Isolation | All | Returns all tenant accounts | **PASSED** |
-| `GET /api/cloud-accounts` | User Isolation | All | Returns user-owned accounts | **PASSED** |
-| `GET /api/monitoring/cost/unified` | Provider Isolation | GCP | Filters GCP metrics only | **PASSED** |
-| `GET /api/monitoring/security/unified` | Security Audits | AWS | Returns AWS alarms/findings | **PASSED** |
-| `GET /api/monitoring/audit/unified` | CloudTrail/Logs | AWS/GCP | Returns aggregated audit logs | **PASSED** |
+* **Scoping Boundaries**: Routes under `/api/monitoring` and `/api/cloud-accounts` enforce tenant/user isolation. Evidence: `server/middleware/tenantContext.js`, `server/middleware/rbac.js`.
+* **Zero Data Leakage**: Secrets are excluded from list views. Credentials encrypted via AES-256-GCM (`server/services/secretsManager.js`).
+* **Database Isolation**: Queries scoped by `tenant_id`/`user_id` — see `server/routes/cloudAccounts.js`, `server/routes/resources.js`.
+* **Integration test**: See `docs/o4-config-access-controls.md` for enforcement proof.
 
 ---
 
-## 🏆 4. Conclusion & Production Readiness
+## 2. Cloud Provider Integration & Telemetry
 
-The CloudOps Enterprise platform has been successfully audited and hardened. All multi-tenant isolation barriers, dynamic diagnostics, and credential configurations are fully verified. The application is **READY FOR PRODUCTION DEPLOYMENT**.
+* **Azure**: MSAL popup + Service Principal options via `server/providers/azure/AzureProvider.js`.
+* **AWS**: IAM AssumeRole + direct keys via `server/providers/aws/AwsProvider.js`.
+* **GCP**: OAuth + Service Account JSON via `server/providers/GcpProvider.js`.
+* **Telemetry**: OpenTelemetry SDK in `server/telemetry.js` emits traces during deployment and chaos runs.
+
+---
+
+## 3. Verification & Validation
+
+Test results are recorded in `evidence/runs/` with SHA-256 integrity checksums.
+To reproduce: run the test suites listed in `evidence/PROTOCOL.md`.
+
+> **Note**: This report does not self-certify production readiness. Production readiness is determined by the O5 acceptance campaign results in `evidence/o5-acceptance-dossier.md`.
+
+---
+
+## 4. Evidence Trail
+
+All claims in this document cite:
+- Source code files (verifiable in this repository)
+- Evidence files under `evidence/runs/` (integrity via `evidence/manifest.json`)
+- Test suites that can be re-executed to regenerate results

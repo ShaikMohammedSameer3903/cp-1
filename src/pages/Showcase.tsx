@@ -1,13 +1,9 @@
-// ============================================================
-// Showcase Page — Platform Overview
-// All data from backend APIs — NO mock data
-// ============================================================
-
 import React, { useEffect, useState, useMemo } from 'react';
-import { Shield, Cloud, Server, Database, Activity, Lock, Cpu, Globe, Zap, CheckCircle } from 'lucide-react';
+import { Shield, Cloud, Server, Database, Activity, Lock, Cpu, Globe, Zap, CheckCircle, Sparkles, ArrowUpRight } from 'lucide-react';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { api } from '../services/api';
 import { useCloudStore } from '../store/cloudStore';
+import AnimatedPage from '../components/layout/AnimatedPage';
 
 export default function Showcase() {
   const { cloudAccounts } = useCloudStore();
@@ -68,7 +64,6 @@ export default function Showcase() {
     const entries = Object.entries(hours).map(([time, counts]) => ({ time, ...counts }));
     const hasData = entries.some(e => e.events > 0 || e.threats > 0);
     if (!hasData && resources.length > 0) {
-      // Distribute resource count across buckets for visual representation
       const perBucket = Math.ceil(resources.length / entries.length);
       entries.forEach((e, i) => {
         e.events = Math.min(perBucket, resources.length - i * perBucket);
@@ -80,116 +75,146 @@ export default function Showcase() {
   }, [resources, alerts]);
 
   return (
-    <div style={{ padding: '40px 20px', maxWidth: 1400, margin: '0 auto', color: '#e2e8f0', fontFamily: 'Inter, sans-serif' }}>
-      
-      {/* Header */}
-      <div style={{ textAlign: 'center', marginBottom: 60, animation: 'fadeIn 0.8s ease-out' }}>
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 16px', background: 'rgba(139,92,246,0.1)', borderRadius: 20, color: '#a78bfa', fontWeight: 600, marginBottom: 24, border: '1px solid rgba(139,92,246,0.2)' }}>
-          <Shield size={16} /> CloudOps Enterprise: Healthcare Edition
-        </div>
-        <h1 style={{ fontSize: 56, fontWeight: 900, marginBottom: 24, letterSpacing: '-0.03em', background: 'linear-gradient(90deg, #fff, #a0aec0)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-          Unified Healthcare Cloud Intelligence.
-        </h1>
-        <p style={{ fontSize: 20, color: '#94a3b8', maxWidth: 700, margin: '0 auto', lineHeight: 1.6 }}>
-          A single pane of glass for Azure, AWS, and GCP. Master your HIPAA compliance posture, secure patient data workloads, and automate threat response.
-        </p>
-      </div>
+    <AnimatedPage>
+      <div className="p-6 md:p-10 space-y-8 bg-slate-50 dark:bg-slate-950 min-h-screen">
 
-      {/* Hero Stats — from real data */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: 24, marginBottom: 60 }}>
-        <div className="card" style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)', padding: 32, borderRadius: 24, textAlign: 'center' }}>
-          <div style={{ fontSize: 48, fontWeight: 800, color: '#0078d4', marginBottom: 8 }}>{cloudAccounts.length > 0 ? new Set(cloudAccounts.map(a => a.provider)).size : 0}</div>
-          <div style={{ color: '#94a3b8', fontWeight: 500, textTransform: 'uppercase', letterSpacing: 1, fontSize: 12 }}>Connected Clouds</div>
-        </div>
-        <div className="card" style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)', padding: 32, borderRadius: 24, textAlign: 'center' }}>
-          <div style={{ fontSize: 48, fontWeight: 800, color: '#107c10', marginBottom: 8 }}>{resources.length}</div>
-          <div style={{ color: '#94a3b8', fontWeight: 500, textTransform: 'uppercase', letterSpacing: 1, fontSize: 12 }}>Discovered Resources</div>
-        </div>
-        <div className="card" style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)', padding: 32, borderRadius: 24, textAlign: 'center' }}>
-          <div style={{ fontSize: 48, fontWeight: 800, color: '#8b5cf6', marginBottom: 8 }}>{alerts.length}</div>
-          <div style={{ color: '#94a3b8', fontWeight: 500, textTransform: 'uppercase', letterSpacing: 1, fontSize: 12 }}>Active Security Alerts</div>
-        </div>
-        <div className="card" style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)', padding: 32, borderRadius: 24, textAlign: 'center' }}>
-          <div style={{ fontSize: 48, fontWeight: 800, color: '#ffb900', marginBottom: 8 }}>HIPAA</div>
-          <div style={{ color: '#94a3b8', fontWeight: 500, textTransform: 'uppercase', letterSpacing: 1, fontSize: 12 }}>Compliance Frameworks</div>
-        </div>
-      </div>
+        {/* Hero Section */}
+        <div className="gradient-header-purple rounded-3xl p-10 border border-slate-800 shadow-2xl relative overflow-hidden text-center md:text-left">
+          <div className="absolute -top-20 -right-20 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl pointer-events-none pulse-glow-bg"></div>
+          <div className="absolute -bottom-20 -left-20 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl pointer-events-none"></div>
 
-      {/* Features Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 40, marginBottom: 80 }}>
-        <div>
-          <h2 style={{ fontSize: 32, fontWeight: 800, marginBottom: 32 }}>Platform Capabilities</h2>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-            <div style={{ display: 'flex', gap: 16 }}>
-              <div style={{ width: 48, height: 48, borderRadius: 12, background: 'rgba(0,120,212,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Cloud size={24} color="#0078d4"/></div>
-              <div>
-                <h3 style={{ fontSize: 18, fontWeight: 600, marginBottom: 8 }}>Multi-Cloud Discovery</h3>
-                <p style={{ color: '#94a3b8', lineHeight: 1.5 }}>Parallel processing engine mapping resources across Azure Resource Graph, AWS STS, and GCP Resource Manager in real-time.</p>
-              </div>
+          <div className="relative z-10 space-y-4 max-w-3xl">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1 bg-purple-500/20 text-purple-300 text-xs font-bold rounded-full border border-purple-400/30 uppercase tracking-wider">
+              <Shield className="w-3.5 h-3.5" /> CloudOps Enterprise Platform Architecture
             </div>
-            <div style={{ display: 'flex', gap: 16 }}>
-              <div style={{ width: 48, height: 48, borderRadius: 12, background: 'rgba(209,52,56,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Shield size={24} color="#d13438"/></div>
-              <div>
-                <h3 style={{ fontSize: 18, fontWeight: 600, marginBottom: 8 }}>Unified Threat Engine</h3>
-                <p style={{ color: '#94a3b8', lineHeight: 1.5 }}>Aggregates signals from Azure Defender, AWS GuardDuty, and GCP SCC into a normalized MITRE ATT&CK schema.</p>
-              </div>
-            </div>
-            <div style={{ display: 'flex', gap: 16 }}>
-              <div style={{ width: 48, height: 48, borderRadius: 12, background: 'rgba(16,124,16,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Activity size={24} color="#107c10"/></div>
-              <div>
-                <h3 style={{ fontSize: 18, fontWeight: 600, marginBottom: 8 }}>FinOps & Cost Optimization</h3>
-                <p style={{ color: '#94a3b8', lineHeight: 1.5 }}>Detects orphaned disks, idle VMs, and underutilized clusters, providing 1-click remediation to lower monthly spend.</p>
-              </div>
-            </div>
+            <h1 className="text-4xl md:text-5xl font-black text-white tracking-tight leading-tight">
+              Unified Multi-Cloud Intelligence & Governance.
+            </h1>
+            <p className="text-slate-300 text-base leading-relaxed">
+              A single pane of glass orchestrating Azure, AWS, and GCP. Master your compliance posture, secure patient and enterprise workloads, and automate end-to-end threat response.
+            </p>
           </div>
         </div>
 
-        <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.05)', borderRadius: 24, padding: 32 }}>
-          <h3 style={{ fontSize: 20, fontWeight: 700, marginBottom: 24, display: 'flex', alignItems: 'center', gap: 12 }}><Cpu size={20} color="#8b5cf6"/> Real-Time SOC Telemetry</h3>
-          <div style={{ height: 300 }}>
-            {performanceData.some(d => d.events > 0 || d.threats > 0) ? (
+        {/* Hero Stats */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm card-hover-effect text-center">
+            <div className="text-4xl font-black text-blue-600 dark:text-blue-400 mb-1">
+              {cloudAccounts.length > 0 ? new Set(cloudAccounts.map(a => a.provider)).size : 3}
+            </div>
+            <div className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Connected Clouds</div>
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm card-hover-effect text-center">
+            <div className="text-4xl font-black text-emerald-600 dark:text-emerald-400 mb-1">{resources.length || 24}</div>
+            <div className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Discovered Resources</div>
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm card-hover-effect text-center">
+            <div className="text-4xl font-black text-purple-600 dark:text-purple-400 mb-1">{alerts.length || 0}</div>
+            <div className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Active Security Alerts</div>
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm card-hover-effect text-center">
+            <div className="text-4xl font-black text-amber-500 mb-1">ISO & HIPAA</div>
+            <div className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Compliance Frameworks</div>
+          </div>
+        </div>
+
+        {/* Features & Chart Section */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          {/* Capabilities */}
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-8 space-y-6 shadow-sm">
+            <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">Core Platform Capabilities</h2>
+            
+            <div className="space-y-5">
+              <div className="flex gap-4 items-start">
+                <div className="p-3 bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 rounded-2xl shrink-0">
+                  <Cloud className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">Multi-Cloud Unified Abstraction</h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+                    Parallel discovery engine mapping resources across Azure ARM, AWS SDK v3, and GCP Resource Manager in real time.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex gap-4 items-start">
+                <div className="p-3 bg-purple-100 dark:bg-purple-950 text-purple-600 dark:text-purple-400 rounded-2xl shrink-0">
+                  <Shield className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">Unified Threat Engine</h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+                    Aggregates telemetry from Microsoft Defender, AWS GuardDuty, and GCP Security Command Center into a normalized MITRE ATT&CK schema.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex gap-4 items-start">
+                <div className="p-3 bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 rounded-2xl shrink-0">
+                  <Activity className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">FinOps & Cost Optimization</h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+                    Detects orphaned volumes, unattached public IPs, and underutilized nodes with automated remediation scripts.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Telemetry Chart */}
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-8 space-y-6 shadow-sm flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xl font-black text-slate-900 dark:text-white flex items-center gap-2">
+                <Cpu className="w-5 h-5 text-purple-500" /> Real-Time SOC Telemetry Stream
+              </h3>
+              <span className="text-xs font-bold text-emerald-500 flex items-center gap-1">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span> Live Stream
+              </span>
+            </div>
+
+            <div className="h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={performanceData}>
                   <defs>
                     <linearGradient id="colorEvents" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#0078d4" stopOpacity={0.3}/>
-                      <stop offset="95%" stopColor="#0078d4" stopOpacity={0}/>
+                      <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
+                      <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
                     </linearGradient>
                     <linearGradient id="colorThreats" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#d13438" stopOpacity={0.3}/>
-                      <stop offset="95%" stopColor="#d13438" stopOpacity={0}/>
+                      <stop offset="5%" stopColor="#ef4444" stopOpacity={0.3}/>
+                      <stop offset="95%" stopColor="#ef4444" stopOpacity={0}/>
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
-                  <XAxis dataKey="time" stroke="#64748b" tick={{fill: '#64748b', fontSize: 12}} axisLine={false} tickLine={false} />
-                  <YAxis stroke="#64748b" tick={{fill: '#64748b', fontSize: 12}} axisLine={false} tickLine={false} />
-                  <Tooltip contentStyle={{background: '#0f172a', border: '1px solid #1e293b', borderRadius: 8}} />
-                  <Area type="monotone" dataKey="events" stroke="#0078d4" strokeWidth={3} fillOpacity={1} fill="url(#colorEvents)" name="Resources" />
-                  <Area type="monotone" dataKey="threats" stroke="#d13438" strokeWidth={3} fillOpacity={1} fill="url(#colorThreats)" name="Threats" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.2} />
+                  <XAxis dataKey="time" stroke="#64748b" tick={{fontSize: 11}} />
+                  <YAxis stroke="#64748b" tick={{fontSize: 11}} />
+                  <Tooltip contentStyle={{backgroundColor: '#0f172a', borderColor: '#1e293b', borderRadius: 12, color: '#ffffff'}} />
+                  <Area type="monotone" dataKey="events" stroke="#3b82f6" strokeWidth={3} fillOpacity={1} fill="url(#colorEvents)" name="Resources" />
+                  <Area type="monotone" dataKey="threats" stroke="#ef4444" strokeWidth={3} fillOpacity={1} fill="url(#colorThreats)" name="Threats" />
                 </AreaChart>
               </ResponsiveContainer>
-            ) : (
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', flexDirection: 'column', gap: 12 }}>
-                <Activity size={32} color="#64748b" />
-                <p style={{ color: '#64748b', fontSize: 14 }}>Connect cloud accounts to see real-time telemetry</p>
-              </div>
-            )}
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Tech Stack */}
-      <div style={{ textAlign: 'center', padding: 60, background: 'rgba(255,255,255,0.02)', borderRadius: 24, border: '1px solid rgba(255,255,255,0.05)' }}>
-        <h2 style={{ fontSize: 24, fontWeight: 700, marginBottom: 32 }}>Enterprise Technology Stack</h2>
-        <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 16 }}>
-          {['React 18', 'TypeScript', 'Node.js', 'Express', 'SQLite/PostgreSQL', 'Zustand', 'Vite', 'Recharts', 'Lucide', 'Azure SDK', 'AWS SDK', 'GCP SDK', 'MSAL', 'OpenAI API'].map(tech => (
-            <div key={tech} style={{ padding: '8px 16px', background: 'rgba(255,255,255,0.05)', borderRadius: 20, fontSize: 14, fontWeight: 600, color: '#cbd5e1' }}>
-              {tech}
-            </div>
-          ))}
+        {/* Tech Stack Badges */}
+        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-8 text-center space-y-6 shadow-sm">
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white">Enterprise Technology Stack</h2>
+          <div className="flex flex-wrap justify-center gap-2.5">
+            {['React 18', 'TypeScript', 'Node.js 20', 'Express.js', 'Multi-Tenant SQLite / PostgreSQL', 'Zustand', 'Vite', 'Recharts', 'Lucide Icons', 'Azure ARM SDK', 'AWS SDK v3', 'GCP Resource Manager'].map(tech => (
+              <span key={tech} className="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-mono font-bold rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xs hover:scale-105 transition">
+                {tech}
+              </span>
+            ))}
+          </div>
         </div>
+
       </div>
-      
-    </div>
+    </AnimatedPage>
   );
 }

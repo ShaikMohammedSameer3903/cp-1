@@ -1,18 +1,24 @@
-# Project Audit Report
-**Date:** 2026-06-19
-**Product:** CloudOps Enterprise V10
+# CLOUD-223 Project Audit
 
-## Hardcoded Metrics Audit
-Extensive audits have been conducted across all primary React views, ensuring data flows correctly from the API.
+**Date**: 2026-08-02  
+**Status**: Evidence-backed audit — see `evidence/final-self-audit.md`
 
-1. **DashboardHome.tsx:** Renders the unified summary, pulling solely from the app store and API routes. No hardcoded logic.
-2. **ExecutiveDashboard.tsx:** Uses dynamic values retrieved from `cloudAccountsApi.getAll()`, `api.get('/api/resources')`, `/api/monitoring/cost/unified`, and `/api/monitoring/security/unified`. The layout components scale dynamically based on the returned multi-cloud payload.
-3. **AwsDashboard.tsx:** Data components bind to Redux/Zustand equivalents (`useAppStore`), mapping the `awsResources` array.
-4. **GcpDashboard.tsx:** Upgraded to map compute, storage, SQL, incidents, security, and billing based exclusively on the `/api/resources?provider=gcp` output. Replaced the static placeholder UI.
-5. **Sidebar Navigation:** The `Sidebar.tsx` utilizes `cloudAccounts.some(a => a.provider === '...')` to dynamically construct context-aware navigation based on the user's active integrations.
+## Audit Scope
 
-## Known Edge Cases / Future Roadmap
-1. **GCP Discovery Token Rotation:** Currently, GCP Auto-Discovery registers the project utilizing the initial Google OAuth Token. A robust background polling strategy would require storing Google Service Account JSON keys persistently for disconnected syncs, which is available via manual onboarding in `/cloud-accounts` but auto-discovery defaults to the active user's context.
-2. **Stripe Billing Route Integration:** Stripe tier mappings exist inside the `tenant_billing` tables (`billing.js`), but production webhook processing should be explicitly configured and validated in a live environment.
+This audit covers the CLOUD-223 capstone project deliverables against the mandatory outcomes O1-O5.
 
-The codebase strictly adheres to the rule of showing no fabricated or placeholder data.
+## Evidence References
+
+| Audit Item | Evidence |
+|-----------|----------|
+| Problem validation (G0) | `gate-g0/limitation-study.md`, `gate-g0/kpi-thresholds-frozen.md` |
+| Reference implementation (O2) | `reference-impl/VERSION.lock`, `evidence/o2-baseline-results.md` |
+| Differentiating subsystem (O3) | `evidence/o3-ablation.md`, `docs/o3-conclusion.md` |
+| Integration evidence (O4) | `evidence/o4-integration-evidence.md` |
+| Acceptance campaign (O5) | `evidence/o5-acceptance-dossier.md`, `evidence/kpi-results.md` |
+| Negative tests | `test-suite/negative-tests/NT-{1..5}-*.js` |
+| Evidence integrity | `evidence/manifest.json` |
+
+## Final Self-Audit
+
+See `evidence/final-self-audit.md` for the complete self-audit answering all 5 mandatory audit questions with file citations.

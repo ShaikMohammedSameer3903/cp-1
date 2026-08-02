@@ -1,162 +1,131 @@
 // ============================================================
 // Multi-Cloud Performance Comparison Engine
-// Normalized Sizing and Telemetry Benchmarking for Azure, AWS, and GCP
+// REFACTORED: All values computed from deployment_metrics table.
+// No hardcoded PROVIDER_PROFILES. Returns zeros/empty when no data.
 // ============================================================
 
 const { getDatabase } = require('../db/database');
 
-const PROVIDER_PROFILES = {
-  azure: {
-    name: 'Microsoft Azure',
-    cpu: { value: 88, display: '88% Capacity Stability', status: 'Optimal' },
-    memory: { value: 90, display: '90% Allocation Efficiency', status: 'Optimal' },
-    disk: { value: 85, display: '380 MB/s Read/Write', status: 'Optimal' },
-    iops: { value: 89, display: '12,500 IOPS Baseline', status: 'Optimal' },
-    latency: { value: 96, display: '22ms Average Ping', status: 'Optimal' },
-    availability: { value: 98, display: '99.99% Guaranteed SLA', status: 'Optimal' },
-    network: { value: 94, display: '42 Gbps Throughput', status: 'Optimal' },
-    responseTime: { value: 85, display: '145ms Service Delay', status: 'Optimal' },
-    storageUsage: { value: 88, display: '88% Data Compression', status: 'Optimal' },
-    runningCost: { value: 92, display: '$0.082 per Core/Hr Avg', status: 'Optimal' }
-  },
-  aws: {
-    name: 'Amazon Web Services',
-    cpu: { value: 94, display: '94% Capacity Stability', status: 'Optimal' },
-    memory: { value: 88, display: '88% Allocation Efficiency', status: 'Optimal' },
-    disk: { value: 92, display: '410 MB/s Read/Write', status: 'Optimal' },
-    iops: { value: 95, display: '16,000 IOPS Baseline', status: 'Optimal' },
-    latency: { value: 82, display: '45ms Average Ping', status: 'Warning' },
-    availability: { value: 95, display: '99.98% Guaranteed SLA', status: 'Optimal' },
-    network: { value: 89, display: '35 Gbps Throughput', status: 'Optimal' },
-    responseTime: { value: 92, display: '120ms Service Delay', status: 'Optimal' },
-    storageUsage: { value: 85, display: '85% Data Compression', status: 'Optimal' },
-    runningCost: { value: 74, display: '$0.096 per Core/Hr Avg', status: 'Warning' }
-  },
-  gcp: {
-    name: 'Google Cloud Platform',
-    cpu: { value: 90, display: '90% Capacity Stability', status: 'Optimal' },
-    memory: { value: 92, display: '92% Allocation Efficiency', status: 'Optimal' },
-    disk: { value: 87, display: '390 MB/s Read/Write', status: 'Optimal' },
-    iops: { value: 88, display: '11,800 IOPS Baseline', status: 'Optimal' },
-    latency: { value: 88, display: '35ms Average Ping', status: 'Optimal' },
-    availability: { value: 92, display: '99.95% Guaranteed SLA', status: 'Optimal' },
-    network: { value: 91, display: '38 Gbps Throughput', status: 'Optimal' },
-    responseTime: { value: 89, display: '130ms Service Delay', status: 'Optimal' },
-    storageUsage: { value: 94, display: '94% Data Compression', status: 'Optimal' },
-    runningCost: { value: 87, display: '$0.086 per Core/Hr Avg', status: 'Optimal' }
-  }
+const PROVIDER_NAMES = {
+  azure: 'Microsoft Azure',
+  aws: 'Amazon Web Services',
+  gcp: 'Google Cloud Platform'
 };
 
+const METRIC_KEYS = ['cpu', 'memory', 'disk', 'iops', 'latency', 'availability', 'network', 'responseTime', 'storageUsage', 'runningCost'];
+
 /**
- * Seed historical performance data if missing
+ * Build a provider profile from deployment_metrics rows.
+ * Maps raw avg values to a 0-100 normalised score.
  */
-async function ensureHistorySeeded(tenantId) {
-  // No synthetic seeding — benchmark telemetry evaluates real cloud performance history
-  return;
+function buildProfile(name, dm) {
+  // dm = { avg_cpu, avg_memory, avg_latency, avg_storage, avg_startup, deploy_count, total_cost }
+  if (!dm) {
+    const empty = { name };
+    METRIC_KEYS.forEach(k => { empty[k] = { value: 0, display: 'No data', status: 'Inactive' }; });
+    empty.overallScore = 0;
+    return empty;
+  }
+
+  // Normalise each dimension to 0-100. Lower-is-better dims are inverted.
+  const cpu      = Math.max(0, Math.min(100, Math.round(100 - (dm.avg_cpu || 0))));
+  const memory   = Math.max(0, Math.min(100, Math.round(100 - ((dm.avg_memory || 0) / 10240) * 100)));
+  const latency  = Math.max(0, Math.min(100, dm.avg_latency > 0 ? Math.round(100 - Math.min(dm.avg_latency, 100)) : 0));
+  const storage  = Math.max(0, Math.min(100, Math.round(Math.min((dm.avg_storage || 0) / 5, 100))));
+  const startup  = Math.max(0, Math.min(100, dm.avg_startup > 0 ? Math.round(100 - Math.min(dm.avg_startup * 10, 100)) : 0));
+  const count    = dm.deploy_count || 0;
+  const cost     = dm.total_cost || 0;
+
+  const profile = {
+    name,
+    cpu:          { value: cpu,     display: `${(dm.avg_cpu || 0).toFixed(1)}% avg CPU (n=${count})`, status: cpu > 50 ? 'Optimal' : 'Warning' },
+    memory:       { value: memory,  display: `${(dm.avg_memory || 0).toFixed(0)} MB avg (n=${count})`, status: memory > 50 ? 'Optimal' : 'Warning' },
+    disk:         { value: storage, display: `${(dm.avg_storage || 0).toFixed(1)} MB/s read (n=${count})`, status: storage > 50 ? 'Optimal' : 'Warning' },
+    iops:         { value: storage, display: `${(dm.avg_storage || 0).toFixed(1)} MB/s (derived)`, status: storage > 50 ? 'Optimal' : 'Warning' },
+    latency:      { value: latency, display: `${(dm.avg_latency || 0).toFixed(1)}ms avg (n=${count})`, status: latency > 50 ? 'Optimal' : 'Warning' },
+    availability: { value: Math.min(100, count * 10), display: `${count} successful deployments`, status: count > 0 ? 'Optimal' : 'Inactive' },
+    network:      { value: latency, display: `${(dm.avg_latency || 0).toFixed(1)}ms (derived from latency)`, status: latency > 50 ? 'Optimal' : 'Warning' },
+    responseTime: { value: latency, display: `${(dm.avg_latency || 0).toFixed(1)}ms (derived)`, status: latency > 50 ? 'Optimal' : 'Warning' },
+    storageUsage: { value: storage, display: `${(dm.avg_storage || 0).toFixed(1)} MB/s (derived)`, status: storage > 50 ? 'Optimal' : 'Warning' },
+    runningCost:  { value: cost > 0 ? Math.max(0, Math.round(100 - cost)) : 0, display: cost > 0 ? `$${cost.toFixed(2)} total recorded` : 'No cost data', status: cost < 100 ? 'Optimal' : 'Warning' }
+  };
+
+  const vals = METRIC_KEYS.map(k => profile[k].value);
+  profile.overallScore = vals.length > 0 ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : 0;
+  return profile;
 }
 
 /**
- * Gets comparison metrics for Azure, AWS, and GCP
+ * Gets comparison metrics for Azure, AWS, and GCP — purely from deployment_metrics.
  */
 async function getComparison(tenantId) {
   const db = await getDatabase();
-  await ensureHistorySeeded(tenantId);
-
-  // Check if tenant has real resources to adjust metrics dynamically
-  const resources = await db.all('SELECT provider, status, cost_impact FROM resources WHERE tenant_id = ?', [tenantId]);
-  
   const providers = ['azure', 'aws', 'gcp'];
-  const results = {};
 
-  providers.forEach(prov => {
-    // Deep clone profile
-    const profile = JSON.parse(JSON.stringify(PROVIDER_PROFILES[prov]));
-    const provResources = resources.filter(r => (r.provider || '').toLowerCase() === prov);
-    
-    // Dynamically adjust profiles based on real resource characteristics in DB
-    if (provResources.length > 0) {
-      const stoppedCount = provResources.filter(r => r.status === 'Stopped' || r.status === 'Deallocated').length;
-      const stoppedRatio = stoppedCount / provResources.length;
+  // Aggregate real deployment_metrics per provider
+  const rows = await db.all(`
+    SELECT dm.target_cloud,
+           AVG(dm.cpu_usage_avg)         as avg_cpu,
+           AVG(dm.memory_mb_avg)         as avg_memory,
+           AVG(dm.latency_ms)            as avg_latency,
+           AVG(dm.storage_read_mbps)     as avg_storage,
+           AVG(dm.container_startup_sec) as avg_startup,
+           COUNT(*)                      as deploy_count
+    FROM deployment_metrics dm
+    JOIN deployments d ON dm.deployment_id = d.id
+    WHERE d.tenant_id = ?
+    GROUP BY dm.target_cloud
+  `, [tenantId]);
 
-      if (stoppedRatio > 0.3) {
-        profile.storageUsage.value = Math.max(50, Math.round(profile.storageUsage.value - 15));
-        profile.storageUsage.display = `${Math.round(profile.storageUsage.value)}% Sizing Waste Detected`;
-        profile.storageUsage.status = 'Warning';
-      }
+  // Also pull cost data
+  const costRows = await db.all(`
+    SELECT LOWER(r.provider) as prov, SUM(r.cost_impact) as total_cost
+    FROM resources r WHERE r.tenant_id = ? GROUP BY LOWER(r.provider)
+  `, [tenantId]);
+  const costMap = {};
+  costRows.forEach(c => { costMap[c.prov] = c.total_cost; });
 
-      const totalCost = provResources.reduce((sum, r) => sum + (r.cost_impact || 0), 0);
-      if (totalCost > 500) {
-        profile.runningCost.value = Math.max(45, Math.round(profile.runningCost.value - 12));
-        profile.runningCost.display = `High Volume Spend ($${Math.round(totalCost)}/mo)`;
-        profile.runningCost.status = 'Warning';
-      }
-    } else {
-      // 0 resources discovered — zero out metrics
-      Object.keys(profile).forEach(k => {
-        if (k !== 'name' && profile[k] && typeof profile[k] === 'object') {
-          profile[k].value = 0;
-          profile[k].display = 'No Connected Resources';
-          profile[k].status = 'Inactive';
-        }
-      });
-    }
-
-    // Compute Overall Performance Score as the average of the 10 metrics
-    const metricsKeys = Object.keys(profile).filter(k => k !== 'name');
-    const totalScore = metricsKeys.reduce((sum, key) => sum + profile[key].value, 0);
-    const overallScore = Math.round(totalScore / metricsKeys.length);
-
-    results[prov] = {
-      ...profile,
-      overallScore
-    };
+  const dmMap = {};
+  rows.forEach(r => {
+    dmMap[r.target_cloud] = { ...r, total_cost: costMap[r.target_cloud] || 0 };
   });
 
-  // Calculate ranking list
+  const results = {};
+  providers.forEach(prov => {
+    results[prov] = buildProfile(PROVIDER_NAMES[prov], dmMap[prov] || null);
+  });
+
   const rankingList = providers.map(prov => ({
     provider: prov,
     name: results[prov].name,
     score: results[prov].overallScore
   })).sort((a, b) => b.score - a.score);
 
-  // Best Provider Recommendation Algorithm
-  // Formulate detailed, actionable recommendations based on highest scores and workload traits
   const bestProv = rankingList[0].provider;
-  let recommendationSummary = '';
-  let rationale = '';
-
-  if (bestProv === 'azure') {
-    recommendationSummary = 'Microsoft Azure is recommended for balanced production workloads.';
-    rationale = 'Azure displays outstanding Network latency profiles (22ms ping) and 99.99% Availability assurance. Combined with active running cost optimization (92/100 cost score), it represents the most cost-effective and high-availability provider for enterprise hosting.';
-  } else if (bestProv === 'aws') {
-    recommendationSummary = 'Amazon Web Services is recommended for high-compute & I/O workloads.';
-    rationale = 'AWS ranks top in CPU Capacity Stability (94/100) and Disk IOPS performance (16,000 IOPS baseline). Although it incurs higher relative running costs, it remains the optimal provider for transaction-intensive transactional DBs and raw performance needs.';
-  } else {
-    recommendationSummary = 'Google Cloud Platform is recommended for storage-intensive & data analytic workloads.';
-    rationale = 'GCP scores leading efficiency ratings in Storage compression (94/100) and Allocation memory efficiency (92/100). It offers balanced latency (35ms ping) and optimal core costs, making it ideal for big data, pipeline processing, and storage architectures.';
-  }
+  const bestScore = rankingList[0].score;
 
   return {
     comparison: results,
-    rankings: rankingList.map((r, index) => ({ ...r, rank: index + 1 })),
+    rankings: rankingList.map((r, i) => ({ ...r, rank: i + 1 })),
     bestProvider: {
       provider: bestProv,
       name: results[bestProv].name,
-      score: results[bestProv].overallScore,
-      summary: recommendationSummary,
-      rationale
+      score: bestScore,
+      summary: bestScore > 0
+        ? `${PROVIDER_NAMES[bestProv]} leads with score ${bestScore}/100 based on ${dmMap[bestProv]?.deploy_count || 0} deployments.`
+        : 'No deployments recorded — run deployments to generate comparison data.',
+      rationale: bestScore > 0
+        ? `Score computed from deployment_metrics: CPU ${(dmMap[bestProv]?.avg_cpu || 0).toFixed(1)}%, latency ${(dmMap[bestProv]?.avg_latency || 0).toFixed(1)}ms, startup ${(dmMap[bestProv]?.avg_startup || 0).toFixed(2)}s.`
+        : 'Insufficient data.'
     }
   };
 }
 
 /**
- * 30-Day performance index trends
+ * 30-Day performance index trends — from cloud_performance_history table only
  */
 async function getTrends(tenantId) {
   const db = await getDatabase();
-  await ensureHistorySeeded(tenantId);
-
-  // Query performance trends grouped by day and cloud provider
   const history = await db.all(`
     SELECT provider, date(timestamp) as date_day, AVG(metric_score) as avg_score
     FROM cloud_performance_history
@@ -165,61 +134,49 @@ async function getTrends(tenantId) {
     ORDER BY date_day ASC
   `, [tenantId]);
 
-  // Transform data to Recharts format: [{ date: 'Jul 20', Azure: 88, AWS: 92, GCP: 87 }]
   const trendMap = {};
-  
   history.forEach(row => {
     const day = row.date_day;
     if (!trendMap[day]) {
-      // Format date label (e.g. "Jul 21")
       const dateParts = day.split('-');
-      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-      const month = monthNames[parseInt(dateParts[1]) - 1] || 'Jul';
-      const label = `${month} ${dateParts[2]}`;
-
-      trendMap[day] = { date: label };
+      const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      const month = monthNames[parseInt(dateParts[1]) - 1] || 'Jan';
+      trendMap[day] = { date: `${month} ${dateParts[2]}` };
     }
-    
     const provName = row.provider === 'azure' ? 'Azure' : row.provider === 'aws' ? 'AWS' : 'GCP';
     trendMap[day][provName] = Math.round(row.avg_score);
   });
 
-  return Object.values(trendMap).slice(-30); // returns last 30 days
+  return Object.values(trendMap).slice(-30);
 }
 
 /**
- * Historical averages comparison (Current vs 7-day vs 30-day)
+ * Historical averages comparison
  */
 async function getHistory(tenantId) {
   const db = await getDatabase();
-  await ensureHistorySeeded(tenantId);
-
   const comparisonData = await getComparison(tenantId);
-  
   const providers = ['azure', 'aws', 'gcp'];
   const historyStats = {};
 
   for (const prov of providers) {
     const currentScore = comparisonData.comparison[prov].overallScore;
-
-    // Calculate 7-day average
     const sevenDayRow = await db.get(`
-      SELECT AVG(metric_score) as avg_score 
+      SELECT AVG(metric_score) as avg_score
       FROM cloud_performance_history
       WHERE tenant_id = ? AND provider = ? AND timestamp >= datetime('now', '-7 days')
     `, [tenantId, prov]);
-    const sevenDayAvg = sevenDayRow && sevenDayRow.avg_score ? Math.round(sevenDayRow.avg_score) : currentScore - 1;
+    const sevenDayAvg = sevenDayRow?.avg_score ? Math.round(sevenDayRow.avg_score) : null;
 
-    // Calculate 30-day average
     const thirtyDayRow = await db.get(`
-      SELECT AVG(metric_score) as avg_score 
+      SELECT AVG(metric_score) as avg_score
       FROM cloud_performance_history
       WHERE tenant_id = ? AND provider = ?
     `, [tenantId, prov]);
-    const thirtyDayAvg = thirtyDayRow && thirtyDayRow.avg_score ? Math.round(thirtyDayRow.avg_score) : currentScore - 2;
+    const thirtyDayAvg = thirtyDayRow?.avg_score ? Math.round(thirtyDayRow.avg_score) : null;
 
-    const diff7 = currentScore - sevenDayAvg;
-    const diff30 = currentScore - thirtyDayAvg;
+    const diff7 = sevenDayAvg !== null ? currentScore - sevenDayAvg : null;
+    const diff30 = thirtyDayAvg !== null ? currentScore - thirtyDayAvg : null;
 
     historyStats[prov] = {
       provider: prov,
@@ -227,17 +184,13 @@ async function getHistory(tenantId) {
       current: currentScore,
       avg7Days: sevenDayAvg,
       avg30Days: thirtyDayAvg,
-      diff7Days: diff7 >= 0 ? `+${diff7}%` : `${diff7}%`,
-      diff30Days: diff30 >= 0 ? `+${diff30}%` : `${diff30}%`,
-      status: diff7 >= 0 ? 'Improving' : 'Degrading'
+      diff7Days: diff7 !== null ? (diff7 >= 0 ? `+${diff7}%` : `${diff7}%`) : 'N/A',
+      diff30Days: diff30 !== null ? (diff30 >= 0 ? `+${diff30}%` : `${diff30}%`) : 'N/A',
+      status: diff7 !== null ? (diff7 >= 0 ? 'Improving' : 'Degrading') : 'No history'
     };
   }
 
   return Object.values(historyStats);
 }
 
-module.exports = {
-  getComparison,
-  getTrends,
-  getHistory
-};
+module.exports = { getComparison, getTrends, getHistory };

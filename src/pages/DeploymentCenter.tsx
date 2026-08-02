@@ -105,9 +105,12 @@ export default function DeploymentCenter() {
     fetchData();
   }, []);
 
+  const [deployError, setDeployError] = useState<string | null>(null);
+
   const handleDeploy = async () => {
     if (!selectedAppId || !selectedCloud) return;
     setDeploying(true);
+    setDeployError(null);
     try {
       const res = await fetch('/api/deployments', {
         method: 'POST',
@@ -121,9 +124,12 @@ export default function DeploymentCenter() {
       if (data.success) {
         setActiveDeployment(data.data);
         fetchData();
+      } else {
+        setDeployError(data.error || 'Deployment failed.');
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Deployment execution failed:', err);
+      setDeployError(err.message || 'Deployment execution failed.');
     } finally {
       setDeploying(false);
     }
@@ -210,6 +216,13 @@ export default function DeploymentCenter() {
             <RefreshCw style={{ width: 16, height: 16, animation: loading ? 'spin 1s linear infinite' : 'none' }} />
           </button>
         </div>
+
+        {deployError && (
+          <div style={{ marginBottom: 20, padding: '14px 18px', borderRadius: 12, background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span>🛑 Deployment Failed: {deployError}</span>
+            <button onClick={() => setDeployError(null)} style={{ background: 'none', border: 'none', color: '#991b1b', cursor: 'pointer', fontWeight: 700 }}>✕</button>
+          </div>
+        )}
 
         {/* Deploy Launchpad */}
         <div style={{ ...panelStyle, marginBottom: 24 }}>

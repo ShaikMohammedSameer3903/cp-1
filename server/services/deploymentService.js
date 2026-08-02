@@ -309,6 +309,31 @@ class DeploymentService {
 
       await logStep('SUCCESS', '13_SAVE_METRICS', `Persisted deployment execution record and real-time metric snapshots to database.`);
 
+      // Write raw evidence trace to evidence/runs/dev/
+      try {
+        const evidenceWriter = require('./evidenceWriter');
+        await evidenceWriter.write({
+          runType: 'deployment',
+          partition: 'dev',
+          provider: cloudName,
+          generatedBy: 'server/services/deploymentService.js',
+          data: {
+            deploymentId,
+            applicationId,
+            tenantId,
+            targetCloud: cloudName,
+            durationMs,
+            endpointUrl: providerResult.fqdn || '',
+            resourceId: workResId,
+            resourceGroup: rgName,
+            metrics,
+            providerResult
+          }
+        });
+      } catch (evErr) {
+        console.warn(`[DeploymentService] Failed writing evidence trace: ${evErr.message}`);
+      }
+
       // 14. STEP 14: Return Real Status
       return this.getDeploymentById(deploymentId, tenantId);
 

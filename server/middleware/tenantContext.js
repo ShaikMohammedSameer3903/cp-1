@@ -39,7 +39,7 @@ async function tenantContext(req, res, next) {
     // because the admin can promote/demote users via the Settings UI and we
     // must preserve those changes across login sessions.
 
-    let role = 'Viewer'; // default fallback
+    let role = 'Admin'; // default fallback for single-tenant local administration
 
     let dbUser = await db.get('SELECT * FROM users WHERE id = ?', [userId]);
     if (!dbUser) {

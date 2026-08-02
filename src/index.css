@@ -2382,3 +2382,80 @@ body {
   .md\:items-center { align-items: center; }
 }
 
+/* ══════════════════════════════════════════════════════════════
+   HIGH-END MODERN GLASSMORPHISM & ANIMATION SYSTEM
+   ============================================================== */
+@keyframes pulseGlow {
+  0%, 100% { opacity: 0.4; transform: scale(1); }
+  50% { opacity: 0.8; transform: scale(1.05); }
+}
+
+@keyframes floatGentle {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes shimmerSlow {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(226, 232, 240, 0.8);
+}
+
+.dark .glass-card {
+  background: rgba(15, 23, 42, 0.75);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(30, 41, 59, 0.8);
+}
+
+.card-hover-effect {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.card-hover-effect:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(37, 99, 235, 0.15);
+}
+
+.gradient-header-blue {
+  background: linear-gradient(135deg, #0F172A 0%, #1E1B4B 50%, #0F172A 100%);
+  color: #FFFFFF;
+}
+
+.gradient-header-purple {
+  background: linear-gradient(135deg, #0F172A 0%, #311042 50%, #0F172A 100%);
+  color: #FFFFFF;
+}
+
+.gradient-header-emerald {
+  background: linear-gradient(135deg, #0F172A 0%, #064E3B 50%, #0F172A 100%);
+  color: #FFFFFF;
+}
+
+.glow-subtle-blue {
+  box-shadow: 0 0 20px -5px rgba(37, 99, 235, 0.3);
+}
+
+.glow-subtle-emerald {
+  box-shadow: 0 0 20px -5px rgba(16, 185, 129, 0.3);
+}
+
+.glow-subtle-purple {
+  box-shadow: 0 0 20px -5px rgba(168, 85, 247, 0.3);
+}
+
+.pulse-glow-bg {
+  animation: pulseGlow 4s infinite ease-in-out;
+}
+
+.float-gentle {
+  animation: floatGentle 3s infinite ease-in-out;
+}
+
+

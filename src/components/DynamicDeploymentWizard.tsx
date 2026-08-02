@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   Layers, Cloud, Server, Cpu, Database, Shield, Terminal, CheckCircle2,
   AlertCircle, ChevronRight, ChevronLeft, Download, Box, Code2, HardDrive,
-  Globe, Key, Lock, Settings, Sparkles
+  Globe, Key, Lock, Settings, Sparkles, Upload, Plus, Trash2, Eye, EyeOff,
+  FileText, FileCode, Copy
 } from 'lucide-react';
 
 export type DeploymentTypeCategory =
@@ -11,6 +12,13 @@ export type DeploymentTypeCategory =
   | 'AWS ECS' | 'AWS EKS' | 'AWS EC2' | 'AWS Lambda' | 'AWS Elastic Beanstalk' | 'AWS App Runner'
   | 'Google Cloud Run' | 'Google Kubernetes Engine' | 'Google Compute Engine' | 'Google Cloud Functions' | 'Google App Engine'
   | 'Static Website' | 'Bare Metal' | 'On-Prem Kubernetes' | 'Serverless' | 'Microservice';
+
+interface EnvVarRow {
+  id: string;
+  key: string;
+  value: string;
+  isSecret: boolean;
+}
 
 interface DynamicDeploymentWizardProps {
   isOpen: boolean;
@@ -40,8 +48,17 @@ export const DynamicDeploymentWizard: React.FC<DynamicDeploymentWizardProps> = (
   const [owner, setOwner] = useState(initialData?.owner || 'Platform DevOps Team');
   const [environment, setEnvironment] = useState<'Development' | 'Testing' | 'Staging' | 'Production'>(initialData?.environment || 'Production');
   const [healthCheckUrl, setHealthCheckUrl] = useState(initialData?.healthCheckUrl || '/health');
-  const [envVars, setEnvVars] = useState(initialData?.envVars ? Object.entries(initialData.envVars).map(([k, v]) => `${k}=${v}`).join('\n') : 'PORT=8080\nNODE_ENV=production');
-  const [secrets, setSecrets] = useState(initialData?.secrets ? Object.entries(initialData.secrets).map(([k, v]) => `${k}=${v}`).join('\n') : 'DB_PASSWORD=secret');
+
+  // Render-style Interactive Environment Variables & Secrets State
+  const [envRows, setEnvRows] = useState<EnvVarRow[]>([
+    { id: '1', key: 'PORT', value: '8080', isSecret: false },
+    { id: '2', key: 'NODE_ENV', value: 'production', isSecret: false },
+    { id: '3', key: 'DB_PASSWORD', value: 'sec_vault_9912', isSecret: true }
+  ]);
+  const [envViewMode, setEnvViewMode] = useState<'interactive' | 'raw'>('interactive');
+  const [rawEnvText, setRawEnvText] = useState<string>('PORT=8080\nNODE_ENV=production\nDB_PASSWORD=sec_vault_9912');
+  const [envSuccessMsg, setEnvSuccessMsg] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Specific Adaptive Fields
   // Container fields
@@ -87,9 +104,89 @@ export const DynamicDeploymentWizard: React.FC<DynamicDeploymentWizardProps> = (
   const [validationError, setValidationError] = useState<string | null>(null);
   const [analyzingRepo, setAnalyzingRepo] = useState(false);
   const [analysisReport, setAnalysisReport] = useState<any>(null);
+  const [autoDictatedBadge, setAutoDictatedBadge] = useState<boolean>(false);
 
-  const handleAnalyzeRepo = async () => {
-    if (!repositoryUrl.trim()) return;
+  // Sync interactive rows to raw text
+  const updateRawFromRows = (rows: EnvVarRow[]) => {
+    const text = rows
+      .filter(r => r.key.trim() !== '')
+      .map(r => `${r.key.trim()}=${r.value}`)
+      .join('\n');
+    setRawEnvText(text);
+  };
+
+  // Sync raw text to interactive rows
+  const parseAndSetEnvText = (text: string, filename?: string) => {
+    const lines = text.split('\n');
+    const newRows: EnvVarRow[] = [];
+    lines.forEach((line, idx) => {
+      const trimmed = line.trim();
+      if (trimmed && !trimmed.startsWith('#')) {
+        const eqIdx = trimmed.indexOf('=');
+        if (eqIdx > 0) {
+          const key = trimmed.substring(0, eqIdx).trim();
+          const val = trimmed.substring(eqIdx + 1).trim().replace(/^["']|["']$/g, '');
+          const isSec = key.toUpperCase().includes('SECRET') || key.toUpperCase().includes('PASS') || key.toUpperCase().includes('KEY') || key.toUpperCase().includes('TOKEN');
+          newRows.push({
+            id: `env-${Date.now()}-${idx}`,
+            key,
+            value: val,
+            isSecret: isSec
+          });
+        }
+      }
+    });
+
+    if (newRows.length > 0) {
+      setEnvRows(newRows);
+      setRawEnvText(text);
+      setEnvSuccessMsg(filename ? `✅ Loaded ${newRows.length} environment variables from '${filename}'!` : `✅ Parsed ${newRows.length} environment variables!`);
+      setTimeout(() => setEnvSuccessMsg(null), 5000);
+    }
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const content = event.target?.result as string;
+      if (content) {
+        parseAndSetEnvText(content, file.name);
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  const handleAddEnvRow = () => {
+    const newRow: EnvVarRow = {
+      id: `env-${Date.now()}`,
+      key: '',
+      value: '',
+      isSecret: false
+    };
+    const updated = [...envRows, newRow];
+    setEnvRows(updated);
+    updateRawFromRows(updated);
+  };
+
+  const handleUpdateEnvRow = (id: string, field: 'key' | 'value' | 'isSecret', val: any) => {
+    const updated = envRows.map(r => r.id === id ? { ...r, [field]: val } : r);
+    setEnvRows(updated);
+    updateRawFromRows(updated);
+  };
+
+  const handleDeleteEnvRow = (id: string) => {
+    const updated = envRows.filter(r => r.id !== id);
+    setEnvRows(updated);
+    updateRawFromRows(updated);
+  };
+
+  // Automated Repository Dictation Engine
+  const handleAnalyzeRepo = async (targetRepoUrl?: string) => {
+    const urlToUse = targetRepoUrl || repositoryUrl;
+    if (!urlToUse || !urlToUse.trim()) return;
+
     setAnalyzingRepo(true);
     setValidationError(null);
     try {
@@ -100,22 +197,25 @@ export const DynamicDeploymentWizard: React.FC<DynamicDeploymentWizardProps> = (
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`
         },
-        body: JSON.stringify({ repositoryUrl })
+        body: JSON.stringify({ repositoryUrl: urlToUse })
       });
       const data = await res.json();
       if (data.success && data.data) {
         const rep = data.data;
         setAnalysisReport(rep);
-        
-        // 1. Basics
-        const repoName = repositoryUrl.split('/').pop()?.replace('.git', '') || 'PORTFOLIO';
-        setName(repoName.toUpperCase());
+        setAutoDictatedBadge(true);
+
+        // 1. Basic Metadata Dictation
+        const rawRepoName = urlToUse.split('/').pop()?.replace('.git', '') || 'PORTFOLIO';
+        const formattedName = rawRepoName.toUpperCase();
+        setName(formattedName);
         setVersion('1.0.0');
+        setDescription(`Auto-configured ${rep.framework} application from ${urlToUse}`);
         setBranch(rep.branch || 'main');
         setTargetCloud('azure');
         if (rep.language) setRuntime(rep.language);
 
-        // 2. Infrastructure Spec
+        // 2. Infrastructure Dictation
         if (rep.deploymentTypeRecommendation) {
           setDeploymentType(rep.deploymentTypeRecommendation as DeploymentTypeCategory);
         } else {
@@ -123,12 +223,21 @@ export const DynamicDeploymentWizard: React.FC<DynamicDeploymentWizardProps> = (
         }
         if (rep.buildCommand) setBuildCommand(rep.buildCommand);
         if (rep.outputDirectory) setOutputDirectory(rep.outputDirectory);
-        setContainerImage(`ghcr.io/shaikmohammedsameer3903/${repoName.toLowerCase()}:v1.0.0`);
+        setContainerImage(`ghcr.io/cloudops/${rawRepoName.toLowerCase()}:v1.0.0`);
         setVmSize('Standard_B2s');
 
-        // 3. Env & Secrets
-        setEnvVars(`PORT=8080\nNODE_ENV=production\nAPPLICATION_NAME=${repoName.toUpperCase()}`);
-        setSecrets('DB_PASSWORD=vault_sec_99182\nAPI_SECRET=sec_live_99812');
+        // 3. Environment Variables Dictation
+        if (rep.envVars && typeof rep.envVars === 'object') {
+          const dictEnvRows: EnvVarRow[] = Object.entries(rep.envVars).map(([k, v], i) => ({
+            id: `dict-${i}`,
+            key: k,
+            value: String(v),
+            isSecret: k.toUpperCase().includes('SECRET') || k.toUpperCase().includes('PASS')
+          }));
+          dictEnvRows.push({ id: 'dict-app', key: 'APPLICATION_NAME', value: formattedName, isSecret: false });
+          setEnvRows(dictEnvRows);
+          updateRawFromRows(dictEnvRows);
+        }
 
         // 4. Health & Scaling
         setHealthCheckUrl('/');
@@ -140,6 +249,17 @@ export const DynamicDeploymentWizard: React.FC<DynamicDeploymentWizardProps> = (
       console.error('Failed to analyze repository:', err);
     } finally {
       setAnalyzingRepo(false);
+    }
+  };
+
+  // Auto-trigger dictation when Git URL is pasted or entered
+  const handleRepoUrlChange = (val: string) => {
+    setRepositoryUrl(val);
+    const clean = val.trim();
+    if (clean.length > 18 && (clean.includes('github.com') || clean.includes('gitlab.com') || clean.endsWith('.git'))) {
+      if (!analyzingRepo) {
+        handleAnalyzeRepo(clean);
+      }
     }
   };
 
@@ -230,17 +350,18 @@ export const DynamicDeploymentWizard: React.FC<DynamicDeploymentWizardProps> = (
     e.preventDefault();
     if (!validateCurrentStep()) return;
 
-    // Build Environment Objects
+    // Build Environment Objects from envRows
     const parsedEnv: Record<string, string> = {};
-    envVars.split('\n').forEach(line => {
-      const parts = line.split('=');
-      if (parts.length >= 2) parsedEnv[parts[0].trim()] = parts.slice(1).join('=').trim();
-    });
-
     const parsedSecrets: Record<string, string> = {};
-    secrets.split('\n').forEach(line => {
-      const parts = line.split('=');
-      if (parts.length >= 2) parsedSecrets[parts[0].trim()] = parts.slice(1).join('=').trim();
+
+    envRows.forEach(r => {
+      if (r.key.trim()) {
+        if (r.isSecret) {
+          parsedSecrets[r.key.trim()] = r.value.trim();
+        } else {
+          parsedEnv[r.key.trim()] = r.value.trim();
+        }
+      }
     });
 
     const specDetails = {
@@ -316,7 +437,61 @@ export const DynamicDeploymentWizard: React.FC<DynamicDeploymentWizardProps> = (
           {/* STEP 1: BASICS */}
           {step === 1 && (
             <div className="space-y-4">
-              <h3 className="font-bold text-slate-900 text-base border-b pb-2">Project & Deployment Type Selection</h3>
+              <h3 className="font-bold text-slate-900 text-base border-b pb-2 flex items-center justify-between">
+                <span>Project & Repository Setup</span>
+                {autoDictatedBadge && (
+                  <span className="bg-emerald-100 text-emerald-800 text-[11px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                    <Sparkles className="w-3 h-3 text-emerald-600" /> Repository Auto-Dictated
+                  </span>
+                )}
+              </h3>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center justify-between">
+                  <span>GitHub Repository URL</span>
+                  <span className="text-[11px] text-blue-600 font-normal">Pasting URL automatically dictates and fills all fields!</span>
+                </label>
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <input
+                      type="url"
+                      value={repositoryUrl}
+                      onChange={(e) => handleRepoUrlChange(e.target.value)}
+                      placeholder="https://github.com/ShaikMohammedSameer3903/PORTFOLIO.git"
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono focus:bg-white focus:border-blue-500 transition"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleAnalyzeRepo()}
+                    disabled={analyzingRepo || !repositoryUrl.trim()}
+                    className="px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shrink-0 shadow-sm transition"
+                  >
+                    {analyzingRepo ? <Sparkles className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                    {analyzingRepo ? 'Dictating & Analyzing...' : 'Auto-Dictate Stack'}
+                  </button>
+                </div>
+
+                {analysisReport && (
+                  <div className="mt-3 p-3.5 bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 space-y-2 shadow-xs">
+                    <div className="font-bold flex items-center justify-between text-emerald-950">
+                      <div className="flex items-center gap-1.5">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                        <span>Repository Dictation & Inspection Complete</span>
+                      </div>
+                      <span className="text-[10px] uppercase font-bold bg-emerald-200 text-emerald-900 px-2 py-0.5 rounded">All Fields Populated</span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-x-4 gap-y-1 text-[11px] bg-white/70 p-2.5 rounded-lg border border-emerald-100">
+                      <div><strong>Framework:</strong> {analysisReport.framework}</div>
+                      <div><strong>Language:</strong> {analysisReport.language}</div>
+                      <div><strong>Recommended Target:</strong> {analysisReport.deploymentTypeRecommendation}</div>
+                      <div><strong>Build Command:</strong> <code className="text-blue-700">{analysisReport.buildCommand}</code></div>
+                      <div><strong>Output Dir:</strong> <code className="text-purple-700">{analysisReport.outputDirectory}</code></div>
+                      <div><strong>Container:</strong> {analysisReport.requiresDocker ? 'Docker Container' : 'Static Web App'}</div>
+                    </div>
+                  </div>
+                )}
+              </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 uppercase mb-1">Deployment Type *</label>
@@ -364,43 +539,6 @@ export const DynamicDeploymentWizard: React.FC<DynamicDeploymentWizardProps> = (
                 <p className="text-[11px] text-slate-500 mt-1">Form fields dynamically adapt to {deploymentType}.</p>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">GitHub Repository URL</label>
-                <div className="flex gap-2">
-                  <input
-                    type="url"
-                    value={repositoryUrl}
-                    onChange={(e) => setRepositoryUrl(e.target.value)}
-                    placeholder="https://github.com/ShaikMohammedSameer3903/PORTFOLIO.git"
-                    className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAnalyzeRepo}
-                    disabled={analyzingRepo || !repositoryUrl.trim()}
-                    className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shrink-0 transition"
-                  >
-                    {analyzingRepo ? <Sparkles className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-                    {analyzingRepo ? 'Analyzing...' : 'Auto-Detect Stack'}
-                  </button>
-                </div>
-                {analysisReport && (
-                  <div className="mt-2 p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800 space-y-1">
-                    <div className="font-bold flex items-center gap-1.5 text-emerald-900">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Tech Stack Auto-Detected
-                    </div>
-                    <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px]">
-                      <div><strong>Framework:</strong> {analysisReport.framework}</div>
-                      <div><strong>Language:</strong> {analysisReport.language}</div>
-                      <div><strong>Build Command:</strong> {analysisReport.buildCommand}</div>
-                      <div><strong>Output Dir:</strong> {analysisReport.outputDirectory}</div>
-                      <div><strong>Recommendation:</strong> {analysisReport.deploymentTypeRecommendation}</div>
-                      <div><strong>Docker Required:</strong> {analysisReport.requiresDocker ? 'Yes' : 'No (Static Site)'}</div>
-                    </div>
-                  </div>
-                )}
-              </div>
-
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Application Name *</label>
@@ -410,7 +548,7 @@ export const DynamicDeploymentWizard: React.FC<DynamicDeploymentWizardProps> = (
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g. Enterprise Payment API"
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-semibold text-slate-900"
                   />
                 </div>
                 <div>
@@ -460,11 +598,11 @@ export const DynamicDeploymentWizard: React.FC<DynamicDeploymentWizardProps> = (
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Environment Tier</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Environment</label>
                   <select
                     value={environment}
                     onChange={(e) => setEnvironment(e.target.value as any)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold"
                   >
                     <option value="Development">Development</option>
                     <option value="Testing">Testing</option>
@@ -476,25 +614,23 @@ export const DynamicDeploymentWizard: React.FC<DynamicDeploymentWizardProps> = (
             </div>
           )}
 
-          {/* STEP 2: DYNAMIC INFRASTRUCTURE SPECIFICATION */}
+          {/* STEP 2: INFRASTRUCTURE SPECIFICATION */}
           {step === 2 && (
             <div className="space-y-4">
-              <h3 className="font-bold text-slate-900 text-base border-b pb-2">
-                Adaptive Infrastructure Configuration ({deploymentType})
-              </h3>
+              <h3 className="font-bold text-slate-900 text-base border-b pb-2">Adaptive Infrastructure Specifications for {deploymentType}</h3>
 
               {/* CONTAINER BASED FIELDS */}
               {isContainerBased && (
                 <div className="space-y-4 bg-blue-50/50 p-4 rounded-xl border border-blue-100">
-                  <span className="text-xs font-bold text-blue-800 uppercase block">Container Registry Spec</span>
+                  <span className="text-xs font-bold text-blue-900 uppercase block">Container Image & Registry Spec</span>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Container Image *</label>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Container Image Artifact *</label>
                     <input
                       type="text"
                       required
                       value={containerImage}
                       onChange={(e) => setContainerImage(e.target.value)}
-                      placeholder="ghcr.io/org/repo:tag or docker.io/..."
+                      placeholder="ghcr.io/cloudops/app:v1.0.0"
                       className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg font-mono text-xs text-blue-700"
                     />
                   </div>
@@ -668,28 +804,172 @@ export const DynamicDeploymentWizard: React.FC<DynamicDeploymentWizardProps> = (
             </div>
           )}
 
-          {/* STEP 3: ENVIRONMENT VARIABLES & SECRETS */}
+          {/* STEP 3: RENDER-STYLE ENVIRONMENT VARIABLES & SECRETS */}
           {step === 3 && (
             <div className="space-y-4">
-              <h3 className="font-bold text-slate-900 text-base border-b pb-2">Environment Variables & Key Vault Secrets</h3>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Environment Variables (KEY=VALUE per line)</label>
-                <textarea
-                  rows={4}
-                  value={envVars}
-                  onChange={(e) => setEnvVars(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 text-blue-300 font-mono text-xs rounded-lg"
-                />
+              <div className="flex justify-between items-center border-b pb-3">
+                <div>
+                  <h3 className="font-bold text-slate-900 text-base">Environment Variables & Secrets</h3>
+                  <p className="text-xs text-slate-500">Configure key-value environment variables, upload <code className="text-blue-600 font-bold">.env</code> files, or paste bulk secrets like Render & Vercel.</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEnvViewMode('interactive')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition ${envViewMode === 'interactive' ? 'bg-blue-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+                  >
+                    <Layers className="w-3.5 h-3.5" /> Interactive Table
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEnvViewMode('raw')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition ${envViewMode === 'raw' ? 'bg-blue-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+                  >
+                    <FileCode className="w-3.5 h-3.5" /> Raw .env View
+                  </button>
+                </div>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Encrypted Secrets Metadata (KEY=VALUE per line)</label>
-                <textarea
-                  rows={3}
-                  value={secrets}
-                  onChange={(e) => setSecrets(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 text-emerald-300 font-mono text-xs rounded-lg"
-                />
+
+              {/* Action Toolbar */}
+              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={handleFileUpload}
+                    accept=".env,.env.*,.txt"
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 shadow-sm transition"
+                  >
+                    <Upload className="w-4 h-4" /> Upload .env File
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleAddEnvRow}
+                    className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 shadow-sm transition"
+                  >
+                    <Plus className="w-4 h-4" /> Add Variable
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-semibold text-slate-500 uppercase">Quick Presets:</span>
+                  <button
+                    type="button"
+                    onClick={() => parseAndSetEnvText("PORT=8080\nNODE_ENV=production\nLOG_LEVEL=info")}
+                    className="px-2.5 py-1 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs rounded-md font-mono"
+                  >
+                    Standard Node
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => parseAndSetEnvText("DATABASE_URL=postgresql://user:pass@host:5432/dbname\nREDIS_URL=redis://localhost:6379")}
+                    className="px-2.5 py-1 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs rounded-md font-mono"
+                  >
+                    Database URLs
+                  </button>
+                </div>
               </div>
+
+              {envSuccessMsg && (
+                <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>{envSuccessMsg}</span>
+                </div>
+              )}
+
+              {/* VIEW MODE 1: INTERACTIVE KEY-VALUE TABLE (RENDER STYLE) */}
+              {envViewMode === 'interactive' ? (
+                <div className="border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+                  <div className="bg-slate-100 px-4 py-2.5 border-b border-slate-200 grid grid-cols-12 gap-3 text-xs font-bold text-slate-700 uppercase">
+                    <div className="col-span-5">Key / Variable Name</div>
+                    <div className="col-span-5">Value</div>
+                    <div className="col-span-2 text-right">Actions / Secret</div>
+                  </div>
+
+                  <div className="divide-y divide-slate-100 max-h-60 overflow-y-auto bg-white">
+                    {envRows.length === 0 ? (
+                      <div className="p-8 text-center text-slate-400 text-xs">
+                        No environment variables defined. Click <strong>Upload .env File</strong> or <strong>Add Variable</strong> to get started.
+                      </div>
+                    ) : (
+                      envRows.map((row) => (
+                        <div key={row.id} className="p-2.5 grid grid-cols-12 gap-3 items-center hover:bg-slate-50/80 transition">
+                          <div className="col-span-5">
+                            <input
+                              type="text"
+                              value={row.key}
+                              onChange={(e) => handleUpdateEnvRow(row.id, 'key', e.target.value)}
+                              placeholder="e.g. API_KEY"
+                              className="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono text-slate-900 focus:bg-white focus:border-blue-500"
+                            />
+                          </div>
+                          <div className="col-span-5">
+                            <input
+                              type={row.isSecret ? 'password' : 'text'}
+                              value={row.value}
+                              onChange={(e) => handleUpdateEnvRow(row.id, 'value', e.target.value)}
+                              placeholder="value"
+                              className={`w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs font-mono focus:bg-white focus:border-blue-500 ${row.isSecret ? 'bg-purple-50/50 text-purple-900' : 'bg-slate-50 text-slate-900'}`}
+                            />
+                          </div>
+                          <div className="col-span-2 flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateEnvRow(row.id, 'isSecret', !row.isSecret)}
+                              title={row.isSecret ? 'Mark as regular variable' : 'Mark as encrypted secret'}
+                              className={`p-1.5 rounded-md transition ${row.isSecret ? 'bg-purple-100 text-purple-700 hover:bg-purple-200' : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'}`}
+                            >
+                              {row.isSecret ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteEnvRow(row.id)}
+                              title="Delete variable"
+                              className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-md transition"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  <div className="bg-slate-50 px-4 py-2 border-t border-slate-200 flex justify-between items-center text-[11px] text-slate-500">
+                    <span>{envRows.length} total environment variables configured</span>
+                    <span>Values marked with <EyeOff className="w-3 h-3 inline text-purple-600" /> will be encrypted in Azure Key Vault / AWS Secrets Manager</span>
+                  </div>
+                </div>
+              ) : (
+                /* VIEW MODE 2: RAW TEXT AREA FOR BULK PASTE */
+                <div className="space-y-2">
+                  <div className="flex justify-between items-center text-xs text-slate-600 font-semibold">
+                    <span>Bulk Paste Raw .env File Content (KEY=VALUE per line)</span>
+                    <button
+                      type="button"
+                      onClick={() => parseAndSetEnvText(rawEnvText)}
+                      className="text-blue-600 hover:underline text-[11px] font-bold"
+                    >
+                      Sync to Table View
+                    </button>
+                  </div>
+                  <textarea
+                    rows={8}
+                    value={rawEnvText}
+                    onChange={(e) => {
+                      setRawEnvText(e.target.value);
+                      parseAndSetEnvText(e.target.value);
+                    }}
+                    placeholder="PORT=8080&#10;NODE_ENV=production&#10;DATABASE_URL=postgresql://user:pass@localhost:5432/db"
+                    className="w-full px-4 py-3 bg-slate-950 border border-slate-800 text-blue-300 font-mono text-xs rounded-xl focus:border-blue-500 shadow-inner"
+                  />
+                </div>
+              )}
             </div>
           )}
 
@@ -727,6 +1007,7 @@ export const DynamicDeploymentWizard: React.FC<DynamicDeploymentWizardProps> = (
                 <p><span className="text-slate-500">Version:</span> <span className="text-blue-400">{version}</span></p>
                 <p><span className="text-slate-500">Deployment Type:</span> <span className="text-purple-400 font-bold">{deploymentType}</span></p>
                 <p><span className="text-slate-500">Target Cloud:</span> <span className="text-emerald-400 uppercase">{targetCloud} ({region})</span></p>
+                <p><span className="text-slate-500">Environment Variables:</span> <span className="text-amber-400 font-bold">{envRows.length} configured</span></p>
                 {isContainerBased && <p><span className="text-slate-500">Container Image:</span> <span className="text-amber-400">{containerImage}</span></p>}
                 {isVmBased && <p><span className="text-slate-500">VM Name & Image:</span> <span className="text-amber-400">{vmName} ({vmImage})</span></p>}
                 {isFunctionBased && <p><span className="text-slate-500">Function Handler:</span> <span className="text-amber-400">{functionHandler}</span></p>}

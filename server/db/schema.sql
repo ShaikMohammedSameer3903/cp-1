@@ -803,7 +803,24 @@ CREATE TABLE IF NOT EXISTS metrics (
     timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
+-- 47. Evidence Runs Table (CLOUD-223 Capstone Audit Trail)
+-- Every evidence file produced by deployment, chaos, diff, or acceptance runs
+-- is registered here with its SHA256 hash, provenance, and partition.
+CREATE TABLE IF NOT EXISTS evidence_runs (
+    id TEXT PRIMARY KEY,
+    run_id TEXT NOT NULL,
+    run_type TEXT NOT NULL CHECK(run_type IN ('deployment', 'chaos', 'diff', 'ablation', 'sensitivity', 'acceptance', 'integration', 'negative-test')),
+    provider TEXT,
+    partition TEXT NOT NULL CHECK(partition IN ('dev', 'acceptance')),
+    file_path TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    generated_by TEXT NOT NULL,
+    generated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    metadata TEXT  -- JSON: additional context (experiment type, workload, resource budget, etc.)
+);
 
+CREATE INDEX IF NOT EXISTS idx_evidence_runs_type ON evidence_runs(run_type, partition);
+CREATE INDEX IF NOT EXISTS idx_evidence_runs_run ON evidence_runs(run_id);
 
 
 

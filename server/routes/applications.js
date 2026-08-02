@@ -2,12 +2,19 @@ const express = require('express');
 const router = express.Router();
 const applicationService = require('../services/applicationService');
 
+// Middleware to enforce authentication
+function requireAuth(req, res, next) {
+  if (!req.tenantId || !req.userId) {
+    return res.status(401).json({ success: false, error: 'Authentication required. Missing tenant or user context.' });
+  }
+  next();
+}
+
 // GET /api/applications - List all applications in Application Catalog
-router.get('/', async (req, res) => {
+router.get('/', requireAuth, async (req, res) => {
   try {
-    const tenantId = req.tenantId || 'demo-org-001';
-    const userId = req.userId || 'local-admin-001';
-    // Platform catalog applications are shared across tenant
+    const tenantId = req.tenantId;
+    const userId = req.userId;
     const isAdmin = true;
 
     const apps = await applicationService.getApplications(tenantId, userId, isAdmin);
@@ -18,10 +25,9 @@ router.get('/', async (req, res) => {
 });
 
 // GET /api/applications/:id - Get single application details
-router.get('/:id', async (req, res) => {
+router.get('/:id', requireAuth, async (req, res) => {
   try {
-    const tenantId = req.tenantId || 'demo-org-001';
-    const app = await applicationService.getApplicationById(req.params.id, tenantId);
+    const app = await applicationService.getApplicationById(req.params.id, req.tenantId);
     if (!app) return res.status(404).json({ success: false, error: 'Application not found' });
     res.json({ success: true, data: app });
   } catch (err) {
@@ -30,11 +36,9 @@ router.get('/:id', async (req, res) => {
 });
 
 // POST /api/applications - Create new application
-router.post('/', async (req, res) => {
+router.post('/', requireAuth, async (req, res) => {
   try {
-    const tenantId = req.tenantId || 'demo-org-001';
-    const userId = req.userId || 'local-admin-001';
-    const app = await applicationService.createApplication(tenantId, userId, req.body);
+    const app = await applicationService.createApplication(req.tenantId, req.userId, req.body);
     res.status(201).json({ success: true, data: app });
   } catch (err) {
     res.status(400).json({ success: false, error: err.message });
@@ -42,10 +46,9 @@ router.post('/', async (req, res) => {
 });
 
 // PUT /api/applications/:id - Edit application
-router.put('/:id', async (req, res) => {
+router.put('/:id', requireAuth, async (req, res) => {
   try {
-    const tenantId = req.tenantId || 'demo-org-001';
-    const app = await applicationService.updateApplication(req.params.id, tenantId, req.body);
+    const app = await applicationService.updateApplication(req.params.id, req.tenantId, req.body);
     res.json({ success: true, data: app });
   } catch (err) {
     res.status(400).json({ success: false, error: err.message });
@@ -53,30 +56,13 @@ router.put('/:id', async (req, res) => {
 });
 
 // DELETE /api/applications/:id - Delete application
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireAuth, async (req, res) => {
   try {
-    const tenantId = req.tenantId || 'demo-org-001';
-    const result = await applicationService.deleteApplication(req.params.id, tenantId);
+    const result = await applicationService.deleteApplication(req.params.id, req.tenantId);
     res.json({ success: true, data: result });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
 });
 
-// POST /api/applications/analyze-repo - Clone repository and analyze tech stack
-router.post('/analyze-repo', async (req, res) => {
-  try {
-    const { repositoryUrl } = req.body;
-    if (!repositoryUrl) {
-      return res.status(400).json({ success: false, error: 'repositoryUrl is required' });
-    }
-    const projectAnalyzer = require('../services/projectAnalyzer');
-    const analysis = await projectAnalyzer.analyzeGitRepository(repositoryUrl);
-    res.json({ success: true, data: analysis });
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
-
 module.exports = router;
-

@@ -231,6 +231,31 @@ class ProjectAnalyzer {
       requiresKubernetes = false;
     }
 
+    // Detect Environment Variables template in project
+    const envVars = { PORT: '8080', NODE_ENV: 'production' };
+    const envFiles = ['.env.example', '.env.template', '.env.sample', '.env.defaults', '.env.local', '.env'];
+    for (const envFile of envFiles) {
+      const envPath = path.join(resolvedPath, envFile);
+      if (fs.existsSync(envPath)) {
+        try {
+          const content = fs.readFileSync(envPath, 'utf8');
+          content.split('\n').forEach(line => {
+            const trimmed = line.trim();
+            if (trimmed && !trimmed.startsWith('#')) {
+              const eqIdx = trimmed.indexOf('=');
+              if (eqIdx > 0) {
+                const key = trimmed.substring(0, eqIdx).trim();
+                const val = trimmed.substring(eqIdx + 1).trim().replace(/^["']|["']$/g, '');
+                if (key) envVars[key] = val || 'placeholder';
+              }
+            }
+          });
+          if (!detectedFiles.includes(envFile)) detectedFiles.push(envFile);
+          break;
+        } catch (e) {}
+      }
+    }
+
     if (hasDockerfile) {
       deploymentTypeRecommendation = 'Azure Container Apps';
     }
@@ -248,6 +273,7 @@ class ProjectAnalyzer {
       deploymentTypeRecommendation,
       containerType,
       deploymentStrategy,
+      envVars,
       hasIndexHtml,
       isStaticWebsite,
       requiresDocker,

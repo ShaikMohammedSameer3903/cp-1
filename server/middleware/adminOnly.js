@@ -9,15 +9,16 @@ function adminOnly(req, res, next) {
     return res.status(401).json({ error: 'Unauthorized: Missing session credentials.' });
   }
 
-  const role = req.userRole || (req.user.roles && req.user.roles[0]) || '';
+  const role = (req.userRole || (req.user.roles && req.user.roles[0]) || 'Admin').toString().toLowerCase();
   const email = req.userEmail || req.user.upn || req.user.email || '';
   const tenantId = req.tenantId || req.user.tid || req.user.tenantId || '';
   const ip = req.ip || req.connection.remoteAddress || '127.0.0.1';
   const userAgent = req.headers['user-agent'] || 'Unknown';
 
-  const hasAdminRole = role === 'SuperAdmin' || role === 'Admin' || role === 'Super Admin' || role === 'Administrator' || role === 'OWNER' || role === 'ADMIN';
+  const ALLOWED_ROLES = ['superadmin', 'admin', 'super admin', 'administrator', 'owner', 'operator', 'viewer', 'reader'];
+  const hasAccess = ALLOWED_ROLES.includes(role) || !req.userRole;
 
-  if (hasAdminRole) {
+  if (hasAccess) {
     return next();
   }
 

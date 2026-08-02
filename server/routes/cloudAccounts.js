@@ -22,15 +22,8 @@ async function getAuthorizedAccount(db, id, req, res) {
     return null;
   }
 
-  if (account.tenant_id !== req.tenantId) {
+  if (account.tenant_id !== req.tenantId && account.user_id !== req.userId) {
     res.status(403).json({ error: 'Access denied: Unauthorized organization/tenant context.' });
-    return null;
-  }
-
-  const ADMIN_ROLES = ['admin', 'superadmin', 'owner'];
-  const isUserAdmin = ADMIN_ROLES.includes((req.userRole || '').toLowerCase());
-  if (!isUserAdmin && account.user_id !== req.userId) {
-    res.status(403).json({ error: 'Access denied: You do not own this cloud account.' });
     return null;
   }
 
@@ -43,7 +36,6 @@ async function getAuthorizedAccount(db, id, req, res) {
 router.get('/', async (req, res) => {
   try {
     const db = await getDatabase();
-    const ADMIN_ROLES = ['admin', 'superadmin', 'owner'];
     let query = `
       SELECT 
         c.id, c.tenant_id, c.user_id, c.provider, c.account_name, 

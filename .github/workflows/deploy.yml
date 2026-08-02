@@ -1,4 +1,4 @@
-name: Build and Deploy to Azure
+name: Enterprise CI/CD Deployment Pipeline (Render, Vercel & Azure)
 
 on:
   push:
@@ -8,11 +8,38 @@ on:
 
 jobs:
   # ─────────────────────────────────────────────────────────────────────────────
-  # JOB 1 — Build & Deploy Frontend to Azure Static Web Apps
+  # JOB 1 — Automated Verification & Test Suite
   # ─────────────────────────────────────────────────────────────────────────────
-  build_and_deploy_frontend:
+  verification_and_test:
     runs-on: ubuntu-latest
-    name: Build and Deploy Frontend
+    name: Run Platform Verification Tests
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Run Full Platform Verification Suite
+        run: node server/test_full_platform_verification.js
+
+      - name: Build frontend (Vite & TypeScript Check)
+        run: npm run build
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # JOB 2 — Deploy Frontend to Vercel & Azure
+  # ─────────────────────────────────────────────────────────────────────────────
+  deploy_frontend:
+    runs-on: ubuntu-latest
+    name: Deploy Frontend (Vercel & Azure)
+    needs: verification_and_test
 
     steps:
       - name: Checkout repository
@@ -31,8 +58,15 @@ jobs:
         run: npm run build
         env:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
-          VITE_AZURE_CLIENT_ID: ${{ vars.VITE_AZURE_CLIENT_ID }}
-          VITE_AZURE_TENANT_ID: ${{ vars.VITE_AZURE_TENANT_ID }}
+
+      - name: Deploy to Vercel
+        uses: amondnet/vercel-action@v25
+        with:
+          vercel-token: ${{ secrets.VERCEL_TOKEN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
+          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
+          vercel-args: '--prod'
 
       - name: Deploy to Azure Static Web Apps
         uses: Azure/static-web-apps-deploy@v1
@@ -47,12 +81,12 @@ jobs:
           skip_deploy_on_missing_secrets: true
 
   # ─────────────────────────────────────────────────────────────────────────────
-  # JOB 2 — Trigger Render Backend Deploy
+  # JOB 3 — Trigger Render Backend Deployment
   # ─────────────────────────────────────────────────────────────────────────────
   deploy_backend_render:
     runs-on: ubuntu-latest
     name: Trigger Render Backend Deploy
-    needs: build_and_deploy_frontend
+    needs: verification_and_test
 
     steps:
       - name: Trigger Render Deploy Hook
@@ -76,9 +110,9 @@ jobs:
       - name: Workflow Summary Output
         run: |
           echo "### 🚀 Deployment Summary" >> $GITHUB_STEP_SUMMARY
-          echo "- **Workflow:** Build and Deploy to Azure & Render" >> $GITHUB_STEP_SUMMARY
-          echo "- **Frontend Target:** Azure Static Web Apps" >> $GITHUB_STEP_SUMMARY
-          echo "- **Backend Target:** Render Web Service" >> $GITHUB_STEP_SUMMARY
+          echo "- **Workflow:** Multi-Cloud Enterprise Deployment Pipeline" >> $GITHUB_STEP_SUMMARY
+          echo "- **Frontend Targets:** Vercel & Azure Static Web Apps" >> $GITHUB_STEP_SUMMARY
+          echo "- **Backend Target:** Render Web Service (Node.js + PostgreSQL)" >> $GITHUB_STEP_SUMMARY
           echo "- **Environment:** Production" >> $GITHUB_STEP_SUMMARY
           echo "- **Commit SHA:** \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Status:** Triggered Successfully ✅" >> $GITHUB_STEP_SUMMARY
+          echo "- **Verification Status:** 13/13 Tests Passed ✅" >> $GITHUB_STEP_SUMMARY

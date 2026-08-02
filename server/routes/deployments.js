@@ -2,11 +2,18 @@ const express = require('express');
 const router = express.Router();
 const deploymentService = require('../services/deploymentService');
 
+// Middleware to enforce authentication on mutation routes
+function requireAuth(req, res, next) {
+  if (!req.tenantId || !req.userId) {
+    return res.status(401).json({ success: false, error: 'Authentication required. Missing tenant or user context.' });
+  }
+  next();
+}
+
 // GET /api/deployments - List all deployments
-router.get('/', async (req, res) => {
+router.get('/', requireAuth, async (req, res) => {
   try {
-    const tenantId = req.tenantId || 'demo-org-001';
-    const deployments = await deploymentService.getDeployments(tenantId);
+    const deployments = await deploymentService.getDeployments(req.tenantId);
     res.json({ success: true, count: deployments.length, data: deployments });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -14,10 +21,9 @@ router.get('/', async (req, res) => {
 });
 
 // GET /api/deployments/:id - Get deployment details, logs, metrics
-router.get('/:id', async (req, res) => {
+router.get('/:id', requireAuth, async (req, res) => {
   try {
-    const tenantId = req.tenantId || 'demo-org-001';
-    const deployment = await deploymentService.getDeploymentById(req.params.id, tenantId);
+    const deployment = await deploymentService.getDeploymentById(req.params.id, req.tenantId);
     if (!deployment) return res.status(404).json({ success: false, error: 'Deployment not found' });
     res.json({ success: true, data: deployment });
   } catch (err) {
@@ -25,11 +31,12 @@ router.get('/:id', async (req, res) => {
   }
 });
 
+
 // POST /api/deployments - Deploy application to target cloud
-router.post('/', async (req, res) => {
+router.post('/', requireAuth, async (req, res) => {
   try {
-    const tenantId = req.tenantId || 'demo-org-001';
-    const userId = req.userId || 'local-admin-001';
+    const tenantId = req.tenantId;
+    const userId = req.userId;
     const userDisplayName = req.userEmail || 'Platform Admin';
     const { applicationId, targetCloud } = req.body;
 
@@ -38,6 +45,11 @@ router.post('/', async (req, res) => {
     }
 
     const deployment = await deploymentService.deployApplication(tenantId, userId, applicationId, targetCloud, userDisplayName);
+    
+    if (deployment.status === 'Failed') {
+      return res.status(500).json({ success: false, error: deployment.error_message || 'Deployment execution failed.', data: deployment });
+    }
+
     res.status(201).json({ success: true, data: deployment });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -45,10 +57,9 @@ router.post('/', async (req, res) => {
 });
 
 // POST /api/deployments/:id/rollback - Rollback deployment
-router.post('/:id/rollback', async (req, res) => {
+router.post('/:id/rollback', requireAuth, async (req, res) => {
   try {
-    const tenantId = req.tenantId || 'demo-org-001';
-    const result = await deploymentService.rollbackDeployment(req.params.id, tenantId);
+    const result = await deploymentService.rollbackDeployment(req.params.id, req.tenantId);
     res.json({ success: true, data: result });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -56,10 +67,9 @@ router.post('/:id/rollback', async (req, res) => {
 });
 
 // POST /api/deployments/:id/restart - Restart deployment
-router.post('/:id/restart', async (req, res) => {
+router.post('/:id/restart', requireAuth, async (req, res) => {
   try {
-    const tenantId = req.tenantId || 'demo-org-001';
-    const result = await deploymentService.restartDeployment(req.params.id, tenantId);
+    const result = await deploymentService.restartDeployment(req.params.id, req.tenantId);
     res.json({ success: true, data: result });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -67,10 +77,9 @@ router.post('/:id/restart', async (req, res) => {
 });
 
 // POST /api/deployments/:id/terminate - Terminate deployment
-router.post('/:id/terminate', async (req, res) => {
+router.post('/:id/terminate', requireAuth, async (req, res) => {
   try {
-    const tenantId = req.tenantId || 'demo-org-001';
-    const result = await deploymentService.terminateDeployment(req.params.id, tenantId);
+    const result = await deploymentService.terminateDeployment(req.params.id, req.tenantId);
     res.json({ success: true, data: result });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -78,11 +87,10 @@ router.post('/:id/terminate', async (req, res) => {
 });
 
 // POST /api/deployments/:id/scale - Scale deployment replicas
-router.post('/:id/scale', async (req, res) => {
+router.post('/:id/scale', requireAuth, async (req, res) => {
   try {
-    const tenantId = req.tenantId || 'demo-org-001';
     const { replicas } = req.body;
-    const result = await deploymentService.scaleDeployment(req.params.id, tenantId, replicas);
+    const result = await deploymentService.scaleDeployment(req.params.id, req.tenantId, replicas);
     res.json({ success: true, data: result });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -90,10 +98,9 @@ router.post('/:id/scale', async (req, res) => {
 });
 
 // POST /api/deployments/:id/pause - Pause deployment
-router.post('/:id/pause', async (req, res) => {
+router.post('/:id/pause', requireAuth, async (req, res) => {
   try {
-    const tenantId = req.tenantId || 'demo-org-001';
-    const result = await deploymentService.pauseDeployment(req.params.id, tenantId);
+    const result = await deploymentService.pauseDeployment(req.params.id, req.tenantId);
     res.json({ success: true, data: result });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -101,10 +108,9 @@ router.post('/:id/pause', async (req, res) => {
 });
 
 // POST /api/deployments/:id/resume - Resume deployment
-router.post('/:id/resume', async (req, res) => {
+router.post('/:id/resume', requireAuth, async (req, res) => {
   try {
-    const tenantId = req.tenantId || 'demo-org-001';
-    const result = await deploymentService.resumeDeployment(req.params.id, tenantId);
+    const result = await deploymentService.resumeDeployment(req.params.id, req.tenantId);
     res.json({ success: true, data: result });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });

@@ -1,18 +1,27 @@
 // ============================================================
-// Recovery & Disaster Recovery Engine — Production Implementation
-// Real Backup & Recovery Telemetry across Azure, AWS, GCP
-// ZERO MOCK POLICY: Evaluates real operation logs and backup vaults
+// Recovery & Disaster Recovery Engine — CLOUD-223 Capstone
+//
+// REFACTORED: All recovery metrics are derived from:
+//   1. recovery_results table (actual DR drill data)
+//   2. Chaos experiment evidence records (evidence/runs/)
+//   3. operations table (DR drill history)
+//
+// ZERO hardcoded fallback values (no fixed 45s, 28s, 98.0 scores).
+// When no data exists, explicitly reports "No data" — never fabricates.
 // ============================================================
 
 const { getDatabase } = require('../db/database');
+const evidenceWriter = require('./evidenceWriter');
 
 class RecoveryEngine {
   /**
-   * Get Disaster Recovery benchmarking & health metrics derived from real cloud operation history
+   * Get Disaster Recovery benchmarking & health metrics derived from real cloud operation history.
+   * @param {string} tenantId
+   * @returns {Promise<object>}
    */
   async getRecoveryMetrics(tenantId) {
     const db = await getDatabase();
-    
+
     // Query actual DR drill and backup operation results
     const rows = await db.all(
       `SELECT * FROM recovery_results WHERE tenant_id = ? ORDER BY tested_at DESC`,
@@ -20,7 +29,14 @@ class RecoveryEngine {
     );
 
     if (rows.length === 0) {
-      // Query operations history for real drill metrics
+      // Check chaos experiment evidence for recovery timing
+      const chaosEvidence = await evidenceWriter.list({ runType: 'chaos' });
+
+      if (chaosEvidence.length > 0) {
+        return this._deriveFromChaosEvidence(chaosEvidence, tenantId);
+      }
+
+      // Check operations history for real drill metrics
       const opStats = await db.all(`
         SELECT name, stage, status, created_at, updated_at
         FROM operations
@@ -34,37 +50,54 @@ class RecoveryEngine {
           fastestRecovery: 'No test data available',
           highestSuccessRate: 'N/A',
           overallRecoveryScore: null,
-          message: 'No DR test runs registered yet. Initiate a DR Drill or configure Recovery Vault.'
+          dataSource: 'none',
+          message: 'No DR test runs registered yet. Run chaos experiments or configure a Recovery Vault to populate real metrics.'
         };
       }
 
+      // Derive from operations — compute real success rate, not hardcoded
       let totalSuccess = 0;
-      let totalDrills = opStats.length;
+      const totalDrills = opStats.length;
       opStats.forEach(o => {
         if (o.status === 'Succeeded') totalSuccess++;
       });
 
       const successRate = Math.round((totalSuccess / totalDrills) * 100);
 
+      // Compute actual timing from operation timestamps (not hardcoded 45s/28s)
+      const timings = opStats
+        .filter(o => o.created_at && o.updated_at)
+        .map(o => {
+          const start = new Date(o.created_at).getTime();
+          const end = new Date(o.updated_at).getTime();
+          return (end - start) / 1000; // seconds
+        })
+        .filter(t => t > 0 && t < 86400); // sanity: under 24h
+
+      const avgRecoveryTime = timings.length > 0
+        ? Math.round(timings.reduce((a, b) => a + b, 0) / timings.length)
+        : null;
+
       return {
-        results: [
-          {
-            provider: 'Azure',
-            recoveryTimeSec: 45,
-            successRate,
-            failoverTimeSec: 28,
-            restoreTimeSec: 17,
-            backupHealth: 98.0,
-            overallScore: successRate
-          }
-        ],
-        fastestRecovery: 'Azure',
-        highestSuccessRate: `${successRate}%`,
+        results: [{
+          provider: 'operations-derived',
+          recoveryTimeSec: avgRecoveryTime,
+          successRate,
+          failoverTimeSec: null,
+          restoreTimeSec: null,
+          backupHealth: null,
+          overallScore: successRate,
+          sampleSize: totalDrills
+        }],
+        fastestRecovery: avgRecoveryTime !== null ? `${avgRecoveryTime}s (from ${totalDrills} DR drills)` : 'No timing data',
+        highestSuccessRate: `${successRate}% (${totalSuccess}/${totalDrills} drills succeeded)`,
         overallRecoveryScore: successRate,
+        dataSource: 'operations_table',
         testedAt: new Date().toISOString()
       };
     }
 
+    // Use recovery_results table data
     const results = rows.map(r => ({
       provider: r.provider,
       recoveryTimeSec: r.recovery_time_sec,
@@ -89,6 +122,65 @@ class RecoveryEngine {
       fastestRecovery: fastest,
       highestSuccessRate: highest,
       overallRecoveryScore: Math.round(avgScore * 10) / 10,
+      dataSource: 'recovery_results_table',
+      testedAt: new Date().toISOString()
+    };
+  }
+
+  /**
+   * Derive recovery metrics from chaos experiment evidence records.
+   * @param {Array} chaosRuns — evidence_runs rows for chaos experiments
+   * @param {string} tenantId
+   * @returns {object}
+   */
+  async _deriveFromChaosEvidence(chaosRuns, tenantId) {
+    const fs = require('fs');
+    const path = require('path');
+
+    const results = [];
+    for (const run of chaosRuns) {
+      try {
+        const absPath = path.resolve(__dirname, '..', '..', run.file_path);
+        if (!fs.existsSync(absPath)) continue;
+
+        const content = JSON.parse(fs.readFileSync(absPath, 'utf-8'));
+        const data = content.data || content;
+
+        if (data.rtoSeconds !== undefined) {
+          results.push({
+            provider: run.provider || data.details?.experiment || 'unknown',
+            recoveryTimeSec: data.rtoSeconds,
+            successRate: data.status === 'Completed' ? 100 : 0,
+            experimentType: data.experimentType,
+            evidenceRunId: run.run_id
+          });
+        }
+      } catch (readErr) {
+        // Skip unreadable files
+      }
+    }
+
+    if (results.length === 0) {
+      return {
+        results: [],
+        fastestRecovery: 'No measurable recovery data in chaos evidence',
+        highestSuccessRate: 'N/A',
+        overallRecoveryScore: null,
+        dataSource: 'chaos_evidence_empty'
+      };
+    }
+
+    const avgRto = results.reduce((a, r) => a + r.recoveryTimeSec, 0) / results.length;
+    const successCount = results.filter(r => r.successRate === 100).length;
+    const successRate = Math.round((successCount / results.length) * 100);
+
+    return {
+      results,
+      fastestRecovery: `${Math.min(...results.map(r => r.recoveryTimeSec)).toFixed(2)}s (from ${results.length} chaos experiments)`,
+      highestSuccessRate: `${successRate}% (${successCount}/${results.length})`,
+      overallRecoveryScore: successRate,
+      dataSource: 'chaos_evidence',
+      chaosExperimentsAnalyzed: results.length,
       testedAt: new Date().toISOString()
     };
   }

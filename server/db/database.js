@@ -276,6 +276,22 @@ async function getDatabase() {
       } catch (e) {
         console.warn('[DB] Deployments table migration notice:', e.message);
       }
+
+      // Migration for deployments columns (endpoint_url, resource_id)
+      try {
+        const depCols = await db.all('PRAGMA table_info(deployments)');
+        const depColNames = depCols.map(c => c.name);
+        if (!depColNames.includes('endpoint_url')) {
+          console.log('[DB] Migrating: Adding endpoint_url column to deployments');
+          await db.run('ALTER TABLE deployments ADD COLUMN endpoint_url TEXT');
+        }
+        if (!depColNames.includes('resource_id')) {
+          console.log('[DB] Migrating: Adding resource_id column to deployments');
+          await db.run('ALTER TABLE deployments ADD COLUMN resource_id TEXT');
+        }
+      } catch (depErr) {
+        console.warn('[DB] Deployments column migration notice:', depErr.message);
+      }
     } catch (err) {
       console.error('[DB] Migration of active_resource_group failed:', err);
     }

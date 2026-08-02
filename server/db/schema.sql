@@ -503,6 +503,8 @@ CREATE TABLE IF NOT EXISTS deployments (
     version TEXT DEFAULT '1.0.0',
     status TEXT CHECK(status IN ('Queued', 'Running', 'Completed', 'Failed', 'Rollback', 'Restarted', 'Terminated', 'Paused')) NOT NULL DEFAULT 'Queued',
     trigger_type TEXT DEFAULT 'Manual',
+    endpoint_url TEXT,
+    resource_id TEXT,
     duration_ms INTEGER DEFAULT 0,
     error_message TEXT,
     deployed_by TEXT,

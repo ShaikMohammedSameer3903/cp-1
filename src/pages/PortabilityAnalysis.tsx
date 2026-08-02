@@ -58,25 +58,25 @@ export default function PortabilityAnalysis() {
 
   return (
     <AnimatedPage>
-      <div className="p-6 space-y-6 bg-slate-50 dark:bg-slate-950 min-h-screen">
+      <div className="p-6 space-y-6 bg-slate-50 min-h-screen">
         {/* Glassmorphic Hero Banner */}
-        <div className="gradient-header-blue rounded-3xl p-8 border border-slate-800 shadow-2xl relative overflow-hidden">
-          <div className="absolute -top-12 -right-12 w-80 h-80 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none pulse-glow-bg"></div>
-          <div className="absolute -bottom-12 -left-12 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl pointer-events-none"></div>
+        <div className="gradient-header-blue rounded-3xl p-8 border border-slate-200 shadow-md relative overflow-hidden">
+          <div className="absolute -top-12 -right-12 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl pointer-events-none pulse-glow-bg"></div>
+          <div className="absolute -bottom-12 -left-12 w-80 h-80 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
 
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="flex items-center gap-4">
-              <div className="p-3.5 bg-gradient-to-br from-indigo-600 to-blue-600 rounded-2xl shadow-lg glow-subtle-blue float-gentle">
+              <div className="p-3.5 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-2xl shadow-md glow-subtle-blue float-gentle">
                 <ArrowRightLeft className="w-8 h-8 text-white" />
               </div>
               <div>
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="bg-indigo-500/20 text-indigo-300 text-[11px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider border border-indigo-400/30 flex items-center gap-1">
-                    <Sparkles className="w-3 h-3" /> Portability Engine V3
+                  <span className="bg-blue-100 text-blue-800 text-[11px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider border border-blue-200 flex items-center gap-1">
+                    <Sparkles className="w-3 h-3 text-blue-600" /> Portability Engine V3
                   </span>
                 </div>
-                <h1 className="text-3xl font-extrabold text-white tracking-tight">Portability & Leakage Analysis</h1>
-                <p className="text-slate-300 text-sm mt-1 max-w-2xl">
+                <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Portability & Leakage Analysis</h1>
+                <p className="text-slate-600 text-sm mt-1 max-w-2xl">
                   Evaluates infrastructure parity, cross-cloud abstraction leakage points, and API compatibility across Azure, AWS, and GCP.
                 </p>
               </div>
@@ -85,7 +85,7 @@ export default function PortabilityAnalysis() {
             <button
               onClick={handleRunEvaluation}
               disabled={evaluating}
-              className="px-5 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-xs rounded-2xl shadow-lg glow-subtle-blue flex items-center gap-2 shrink-0 transition-all hover:scale-105 active:scale-95 disabled:opacity-50"
+              className="px-5 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-xs rounded-2xl shadow-md glow-subtle-blue flex items-center gap-2 shrink-0 transition-all hover:scale-105 active:scale-95 disabled:opacity-50"
             >
               <RefreshCw className={`w-4 h-4 ${evaluating ? 'animate-spin' : ''}`} />
               {evaluating ? 'Evaluating Matrix...' : 'Run Portability Evaluation'}

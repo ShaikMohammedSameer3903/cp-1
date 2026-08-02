@@ -50,21 +50,21 @@ export default function InfrastructureDifferenceReport() {
               </div>
               <div>
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="bg-blue-500/20 text-blue-300 text-[11px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider border border-blue-400/30 flex items-center gap-1">
-                    <Sparkles className="w-3 h-3" /> Multi-Cloud Parity Matrix
+                  <span className="bg-blue-100 text-blue-800 text-[11px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider border border-blue-200 flex items-center gap-1">
+                    <Sparkles className="w-3 h-3 text-blue-600" /> Multi-Cloud Parity Matrix
                   </span>
                 </div>
-                <h1 className="text-3xl font-extrabold text-white tracking-tight">Infrastructure Difference Report</h1>
-                <p className="text-slate-300 text-sm mt-1 max-w-2xl">
+                <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Infrastructure Difference Report</h1>
+                <p className="text-slate-600 text-sm mt-1 max-w-2xl">
                   Deep architectural service mapping, cost variance analysis, and behavioral differences across Azure, AWS, and GCP.
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-3">
-              <div className="bg-slate-900/80 border border-slate-800 rounded-2xl px-5 py-3 text-right backdrop-blur-md">
-                <div className="text-[11px] font-semibold text-slate-400 uppercase">Categories Analyzed</div>
-                <div className="text-2xl font-black text-blue-400">{matrix.length} Service Domains</div>
+              <div className="bg-white/80 border border-slate-200 rounded-2xl px-5 py-3 text-right backdrop-blur-md shadow-sm">
+                <div className="text-[11px] font-semibold text-slate-500 uppercase">Categories Analyzed</div>
+                <div className="text-2xl font-black text-blue-600">{matrix.length} Service Domains</div>
               </div>
             </div>
           </div>

@@ -2424,18 +2424,24 @@ body {
 }
 
 .gradient-header-blue {
-  background: linear-gradient(135deg, #0F172A 0%, #1E1B4B 50%, #0F172A 100%);
-  color: #FFFFFF;
+  background: linear-gradient(135deg, #FFFFFF 0%, #F1F5F9 100%);
+  border-top: 3px solid #2563eb;
+  border-bottom: 1px solid #e2e8f0;
+  color: #0F172A;
 }
 
 .gradient-header-purple {
-  background: linear-gradient(135deg, #0F172A 0%, #311042 50%, #0F172A 100%);
-  color: #FFFFFF;
+  background: linear-gradient(135deg, #FFFFFF 0%, #F5F3FF 100%);
+  border-top: 3px solid #8b5cf6;
+  border-bottom: 1px solid #e2e8f0;
+  color: #0F172A;
 }
 
 .gradient-header-emerald {
-  background: linear-gradient(135deg, #0F172A 0%, #064E3B 50%, #0F172A 100%);
-  color: #FFFFFF;
+  background: linear-gradient(135deg, #FFFFFF 0%, #F0FDF4 100%);
+  border-top: 3px solid #10b981;
+  border-bottom: 1px solid #e2e8f0;
+  color: #0F172A;
 }
 
 .glow-subtle-blue {

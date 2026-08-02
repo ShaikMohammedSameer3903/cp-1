@@ -153,7 +153,11 @@ router.post('/delete', async (req, res) => {
     }
 
     await db.run('DELETE FROM resources WHERE id = ?', [resourceId]);
-    await logAudit(req.tenantId, req.userId, req.userEmail, 'DELETE_RESOURCE', resRow.type, resourceId, req.ip, 'SUCCESS', { name: resRow.name });
+    if (resRow) {
+      await db.run(`UPDATE deployments SET status = 'Terminated', updated_at = CURRENT_TIMESTAMP WHERE resource_id = ? OR application_id = ?`, [resourceId, resRow.name]);
+      await db.run(`DELETE FROM application_health WHERE application_id = ?`, [resRow.name]);
+    }
+    await logAudit(req.tenantId, req.userId, req.userEmail, 'DELETE_RESOURCE', resRow ? resRow.type : 'Resource', resourceId, req.ip, 'SUCCESS', { name: resRow ? resRow.name : resourceId });
     
     res.json({ success: true });
   } catch (err) {

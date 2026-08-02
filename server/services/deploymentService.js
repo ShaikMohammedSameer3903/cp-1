@@ -415,6 +415,17 @@ class DeploymentService {
       UPDATE deployments SET status = 'Terminated', updated_at = CURRENT_TIMESTAMP WHERE id = ?
     `, [deploymentId]);
 
+    // Clean up resources table for matching resource
+    if (deployment.resource_id) {
+      await db.run(`DELETE FROM resources WHERE id = ? OR name = ?`, [deployment.resource_id, deployment.application_id]);
+    } else {
+      await db.run(`DELETE FROM resources WHERE name = ? OR name LIKE ?`, [deployment.application_id, `%${deployment.application_id}%`]);
+    }
+
+    // Clean up application_health and deployment_metrics for terminated deployment
+    await db.run(`DELETE FROM application_health WHERE id = ? OR application_id = ?`, [`hlth-${deploymentId}`, deployment.application_id]);
+    await db.run(`DELETE FROM deployment_metrics WHERE deployment_id = ?`, [deploymentId]);
+
     return { success: true, deploymentId, status: 'Terminated' };
   }
 
